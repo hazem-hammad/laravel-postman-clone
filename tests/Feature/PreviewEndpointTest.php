@@ -1,9 +1,5 @@
 <?php
 
-beforeEach(function (): void {
-    config()->set('postman-clone.access.enabled_environments', [app()->environment()]);
-});
-
 it('still returns the legacy {url} shape for URL-only callers', function (): void {
     config()->set('postman-clone.environments', [
         'test' => ['host' => 'api.example.com'],

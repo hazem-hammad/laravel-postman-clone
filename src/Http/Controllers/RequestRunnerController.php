@@ -105,11 +105,9 @@ class RequestRunnerController extends Controller
             // Catch leftover `{{name}}` tokens after a cycle bailout — these
             // resolved to themselves so the substitutor returns without
             // throwing, but they are still unresolved from the caller's view.
-            if (preg_match_all('/\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}/', $out, $m)) {
-                foreach ($m[1] as $name) {
-                    if (! in_array($name, $unresolved, true)) {
-                        $unresolved[] = $name;
-                    }
+            foreach (VariableSubstitutor::findUnresolved($out) as $name) {
+                if (! in_array($name, $unresolved, true)) {
+                    $unresolved[] = $name;
                 }
             }
             return $out;
@@ -121,11 +119,13 @@ class RequestRunnerController extends Controller
         $body = $payload['body'] ?? null;
         $resolvedBody = is_string($body) ? $resolveOrCollect($body) : $body;
 
+        $maskedUrl = SecretMasker::mask($resolvedUrl, $secrets);
+
         return response()->json([
             // legacy field — keeps existing callers green
-            'url' => SecretMasker::mask($resolvedUrl, $secrets),
+            'url' => $maskedUrl,
             // new structured fields
-            'resolved_url' => SecretMasker::mask($resolvedUrl, $secrets),
+            'resolved_url' => $maskedUrl,
             'masked_headers' => $this->maskKeyValueArray($resolvedHeaders, $secrets),
             'masked_params' => $this->maskKeyValueArray($resolvedParams, $secrets),
             'masked_body' => is_string($resolvedBody) ? SecretMasker::mask($resolvedBody, $secrets) : $resolvedBody,

@@ -2,10 +2,6 @@
 
 use HazemHammad\PostmanClone\Models\Run;
 
-beforeEach(function () {
-    config()->set('postman-clone.access.enabled_environments', [app()->environment()]);
-});
-
 it('lists history paginated, newest first', function () {
     for ($i = 0; $i < 5; $i++) {
         Run::create([

@@ -7,7 +7,20 @@ use HazemHammad\PostmanClone\Exceptions\UnresolvedVariableException;
 class VariableSubstitutor
 {
     private const MAX_HOPS = 3;
-    private const PATTERN = '/\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}/';
+    public const PATTERN = '/\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}/';
+
+    /**
+     * Return the list of unresolved `{{name}}` tokens still present in $value.
+     *
+     * @return array<int, string>
+     */
+    public static function findUnresolved(string $value): array
+    {
+        if (! preg_match_all(self::PATTERN, $value, $m)) {
+            return [];
+        }
+        return array_values(array_unique($m[1]));
+    }
 
     /**
      * @param array<string, array{value:string,is_secret:bool,source:string}> $vars

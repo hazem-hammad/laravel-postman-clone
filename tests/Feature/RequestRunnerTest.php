@@ -6,10 +6,6 @@ use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
 use HazemHammad\PostmanClone\Models\Run;
 
-beforeEach(function () {
-    config()->set('postman-clone.access.enabled_environments', [app()->environment()]);
-});
-
 function bindMockClient(MockHandler $mock): void
 {
     app()->instance(Client::class, new Client(['handler' => HandlerStack::create($mock)]));
