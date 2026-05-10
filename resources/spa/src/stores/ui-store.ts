@@ -12,6 +12,12 @@ type State = {
   responseSubTab: ResponseSubTab;
   responseBodyFormat: ResponseBodyFormat;
   envPanelOpen: boolean;
+  /**
+   * One-shot signal — set to a variable name when the user clicks a
+   * `{{token}}` chip; the env panel reads it to focus the matching row's
+   * input, then clears it so it doesn't re-fire on subsequent renders.
+   */
+  envPanelFocusVariable: string | null;
   expandedTreeNodes: string[]; // collection ids and folder ids that are expanded
   workspaceLayout: WorkspaceLayout;
 
@@ -20,6 +26,8 @@ type State = {
   setResponseSubTab: (t: ResponseSubTab) => void;
   setResponseBodyFormat: (f: ResponseBodyFormat) => void;
   toggleEnvPanel: () => void;
+  /** Open the env drawer and signal it to focus the named variable's input. */
+  openEnvPanelForVariable: (name: string) => void;
   isExpanded: (id: string) => boolean;
   setExpanded: (id: string, expanded: boolean) => void;
   setWorkspaceLayout: (l: WorkspaceLayout) => void;
@@ -33,6 +41,7 @@ export const useUiStore = create<State>()(
       responseSubTab: 'body',
       responseBodyFormat: 'pretty',
       envPanelOpen: false,
+      envPanelFocusVariable: null,
       expandedTreeNodes: [],
       workspaceLayout: 'vertical',
 
@@ -41,6 +50,8 @@ export const useUiStore = create<State>()(
       setResponseSubTab: (t) => set({ responseSubTab: t }),
       setResponseBodyFormat: (f) => set({ responseBodyFormat: f }),
       toggleEnvPanel: () => set((s) => ({ envPanelOpen: !s.envPanelOpen })),
+      openEnvPanelForVariable: (name) =>
+        set({ envPanelOpen: true, envPanelFocusVariable: name }),
       setWorkspaceLayout: (l) => set({ workspaceLayout: l }),
 
       isExpanded: (id) => get().expandedTreeNodes.includes(id),

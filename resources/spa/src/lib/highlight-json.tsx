@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react';
-import { tokenizeWithVariables, variableTokenStyle, type VarMap } from './highlight-variables';
+import {
+  tokenizeWithVariables,
+  variableTokenStyle,
+  type VarMap,
+} from './highlight-variables';
 
 type TokenType =
   | 'key'
@@ -77,13 +81,64 @@ export function highlightJson(input: string): ReactNode {
 }
 
 /**
+ * Render a single variable span — interactive when `onClick` is provided
+ * (matches the keyboard-navigable button affordance from `renderTokens`).
+ * Extracted so JSON keys and string values share one click implementation.
+ */
+function renderVarSpan(
+  t: { name: string; text: string; resolved: boolean; isSecret: boolean },
+  key: string,
+  onClick?: (name: string) => void,
+): ReactNode {
+  const interactive = onClick !== undefined;
+  return (
+    <span
+      key={key}
+      className={
+        interactive
+          ? 'rounded px-0.5 cursor-pointer pointer-events-auto hover:underline'
+          : 'rounded px-0.5'
+      }
+      style={variableTokenStyle(t)}
+      role={interactive ? 'button' : undefined}
+      tabIndex={interactive ? 0 : undefined}
+      onClick={
+        interactive
+          ? (e) => {
+              e.stopPropagation();
+              onClick(t.name);
+            }
+          : undefined
+      }
+      onKeyDown={
+        interactive
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick(t.name);
+              }
+            }
+          : undefined
+      }
+    >
+      {t.text}
+    </span>
+  );
+}
+
+/**
  * Render the inner text of a JSON string literal (everything between the
  * surrounding `"` quotes) with `{{var}}` occurrences colored by their
  * resolution state. Resolved → green, secret → blue, unresolved → red.
  * Non-variable runs keep the JSON-string color so the string stays visually
  * one continuous literal.
  */
-function renderStringInnerWithVars(inner: string, vars: VarMap, baseKey: number): ReactNode[] {
+function renderStringInnerWithVars(
+  inner: string,
+  vars: VarMap,
+  baseKey: number,
+  onClick?: (name: string) => void,
+): ReactNode[] {
   if (inner === '') return [];
   const tokens = tokenizeWithVariables(inner, vars);
   return tokens.map((t, idx) => {
@@ -94,11 +149,7 @@ function renderStringInnerWithVars(inner: string, vars: VarMap, baseKey: number)
         </span>
       );
     }
-    return (
-      <span key={`${baseKey}.${idx}`} className="rounded px-0.5" style={variableTokenStyle(t)}>
-        {t.text}
-      </span>
-    );
+    return renderVarSpan(t, `${baseKey}.${idx}`, onClick);
   });
 }
 
@@ -112,6 +163,7 @@ function emitStringWithVars(
   raw: string,
   vars: VarMap,
   keyStart: number,
+  onClick?: (name: string) => void,
 ): number {
   let i = keyStart;
   // raw is guaranteed to start and end with `"` per the JSON tokenizer regex.
@@ -121,7 +173,7 @@ function emitStringWithVars(
       {'"'}
     </span>,
   );
-  for (const node of renderStringInnerWithVars(inner, vars, i)) {
+  for (const node of renderStringInnerWithVars(inner, vars, i, onClick)) {
     out.push(node);
   }
   // Bump key counter past the inner-token sub-keys to keep React keys unique.
@@ -146,7 +198,11 @@ function emitStringWithVars(
  * Variables outside string literals fall through unchanged — they would be
  * invalid JSON anyway, so we don't try to colorize them here.
  */
-export function highlightJsonWithVariables(input: string, vars: VarMap): ReactNode {
+export function highlightJsonWithVariables(
+  input: string,
+  vars: VarMap,
+  onClick?: (name: string) => void,
+): ReactNode {
   if (input === '') return null;
 
   // Reuse the shared JSON_TOKEN_RE source so token boundaries match `highlightJson` exactly.
@@ -176,11 +232,7 @@ export function highlightJsonWithVariables(input: string, vars: VarMap): ReactNo
             </span>,
           );
         } else {
-          out.push(
-            <span key={i++} className="rounded px-0.5" style={variableTokenStyle(t)}>
-              {t.text}
-            </span>,
-          );
+          out.push(renderVarSpan(t, String(i++), onClick));
         }
       }
       out.push(
@@ -194,7 +246,7 @@ export function highlightJsonWithVariables(input: string, vars: VarMap): ReactNo
         </span>,
       );
     } else if (match[3] !== undefined) {
-      i = emitStringWithVars(out, match[3], vars, i);
+      i = emitStringWithVars(out, match[3], vars, i, onClick);
     } else if (match[4] !== undefined) {
       out.push(<span key={i++} style={STYLE.number}>{match[4]}</span>);
     } else if (match[5] !== undefined) {

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { variableTokenStyle, type listVarsInInput } from '@/lib/highlight-variables';
+import { useUiStore } from '@/stores/ui-store';
 
 /**
  * Wrapper-level hover popover that lists every `{{var}}` occurring in a
@@ -23,6 +24,7 @@ export function VarHoverPopover({
   vars: ReturnType<typeof listVarsInInput>;
 }) {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const openEnvForVariable = useUiStore((s) => s.openEnvPanelForVariable);
 
   useLayoutEffect(() => {
     const node = anchorRef.current;
@@ -62,16 +64,23 @@ export function VarHoverPopover({
         {vars.map((v) => {
           if (v.type !== 'var') return null;
           return (
-            <li key={v.name} className="flex items-baseline gap-2">
-              <code className="font-mono text-fg">{`{{${v.name}}}`}</code>
-              <span className="text-fg-subtle">→</span>
-              {v.resolved ? (
-                <span style={variableTokenStyle(v, { background: false })}>
-                  {v.isSecret ? '••••••' : v.value || <span className="italic text-fg-subtle">(empty)</span>}
-                </span>
-              ) : (
-                <span style={variableTokenStyle(v, { background: false })}>unresolved</span>
-              )}
+            <li key={v.name}>
+              <button
+                type="button"
+                onClick={() => openEnvForVariable(v.name)}
+                className="w-full flex items-baseline gap-2 text-left rounded px-1 py-0.5 hover:bg-surface-hover focus:outline-none focus:bg-surface-hover"
+                title="Edit this variable in the env drawer"
+              >
+                <code className="font-mono text-fg">{`{{${v.name}}}`}</code>
+                <span className="text-fg-subtle">→</span>
+                {v.resolved ? (
+                  <span style={variableTokenStyle(v, { background: false })}>
+                    {v.isSecret ? '••••••' : v.value || <span className="italic text-fg-subtle">(empty)</span>}
+                  </span>
+                ) : (
+                  <span style={variableTokenStyle(v, { background: false })}>unresolved</span>
+                )}
+              </button>
             </li>
           );
         })}

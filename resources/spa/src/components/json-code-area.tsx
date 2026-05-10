@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { highlightJsonWithVariables } from '@/lib/highlight-json';
 import { listVarsInInput, useActiveVariables } from '@/lib/highlight-variables';
+import { useUiStore } from '@/stores/ui-store';
 import { VarHoverPopover } from './var-hover-popover';
 
 type Props = {
@@ -32,6 +33,7 @@ export function JsonCodeArea({ value, onChange, placeholder, className, style }:
   const preRef = useRef<HTMLPreElement | null>(null);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const vars = useActiveVariables();
+  const openEnvForVariable = useUiStore((s) => s.openEnvPanelForVariable);
   const [hovering, setHovering] = useState(false);
 
   const inputVars = listVarsInInput(value, vars);
@@ -78,9 +80,9 @@ export function JsonCodeArea({ value, onChange, placeholder, className, style }:
       <pre
         ref={preRef}
         aria-hidden
-        className="absolute inset-0 m-0 p-2 font-mono text-sm leading-6 whitespace-pre overflow-auto pointer-events-none"
+        className="absolute inset-0 m-0 p-2 font-mono text-sm leading-6 whitespace-pre overflow-auto pointer-events-none z-20"
       >
-        {highlightJsonWithVariables(value, vars)}
+        {highlightJsonWithVariables(value, vars, openEnvForVariable)}
         {/* Trailing newline so caret on the last line stays visible. */}
         {'\n'}
       </pre>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useEnvironmentsStore } from '@/stores/environments-store';
 import { useUiStore } from '@/stores/ui-store';
 
@@ -87,14 +87,29 @@ function VariableRow({
   const [draft, setDraft] = useState<string | null>(null);
   const setOverride = useEnvironmentsStore((s) => s.setOverride);
   const clearOverride = useEnvironmentsStore((s) => s.clearOverride);
+  const focusVariable = useUiStore((s) => s.envPanelFocusVariable);
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   const display = v.is_secret ? '••••••' : v.value;
+
+  // When the user clicks a {{var}} token elsewhere, the ui-store sets
+  // `envPanelFocusVariable` to that name. The matching row focuses + selects
+  // its input, then clears the signal so it doesn't re-fire on subsequent
+  // renders (e.g. after blur).
+  useEffect(() => {
+    if (focusVariable === v.name && inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+      useUiStore.setState({ envPanelFocusVariable: null });
+    }
+  }, [focusVariable, v.name]);
 
   return (
     <tr className="border-b border-line-subtle">
       <td className="px-2 py-1.5 font-mono text-fg text-xs">{v.name}</td>
       <td className="px-2 py-1.5">
         <input
+          ref={inputRef}
           className="w-full bg-transparent border-0 outline-none px-1 py-1 rounded focus:bg-surface-2 font-mono text-xs text-fg placeholder:text-fg-subtle"
           value={draft ?? display}
           onChange={(e) => setDraft(e.target.value)}

@@ -87,14 +87,52 @@ export function tokenizeWithVariables(input: string, vars: VarMap): VarToken[] {
  *   - resolved → emerald (green)
  *   - unresolved → red
  *   - secret-resolved → blue (still resolved, but value is masked)
+ *
+ * When `onClick` is supplied, each variable span becomes a keyboard-navigable
+ * button (role=button, tabIndex=0, Enter/Space activation) and opts into
+ * pointer events via `pointer-events-auto` so it can capture clicks even
+ * when its parent overlay sits behind a `pointer-events-none` lid (the body
+ * editor's `<pre>` overlay is the canonical case).
  */
-export function renderTokens(tokens: VarToken[]): ReactNode {
+export function renderTokens(
+  tokens: VarToken[],
+  onClick?: (name: string) => void,
+): ReactNode {
   return tokens.map((t, i) => {
     if (t.type === 'text') {
       return <span key={i} className="text-fg">{t.text}</span>;
     }
+    const interactive = onClick !== undefined;
     return (
-      <span key={i} className="rounded px-0.5" style={variableTokenStyle(t)}>
+      <span
+        key={i}
+        className={
+          interactive
+            ? 'rounded px-0.5 cursor-pointer pointer-events-auto hover:underline'
+            : 'rounded px-0.5'
+        }
+        style={variableTokenStyle(t)}
+        role={interactive ? 'button' : undefined}
+        tabIndex={interactive ? 0 : undefined}
+        onClick={
+          interactive
+            ? (e) => {
+                e.stopPropagation();
+                onClick(t.name);
+              }
+            : undefined
+        }
+        onKeyDown={
+          interactive
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onClick(t.name);
+                }
+              }
+            : undefined
+        }
+      >
         {t.text}
       </span>
     );

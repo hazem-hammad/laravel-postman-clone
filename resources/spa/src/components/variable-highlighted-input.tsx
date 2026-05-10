@@ -5,6 +5,7 @@ import {
   tokenizeWithVariables,
   useActiveVariables,
 } from '@/lib/highlight-variables';
+import { useUiStore } from '@/stores/ui-store';
 import { VarHoverPopover } from './var-hover-popover';
 
 type Props = {
@@ -38,6 +39,7 @@ export function VariableHighlightedInput({
   type = 'text',
 }: Props) {
   const vars = useActiveVariables();
+  const openEnvForVariable = useUiStore((s) => s.openEnvPanelForVariable);
   const tokens = tokenizeWithVariables(value, vars);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
@@ -67,10 +69,10 @@ export function VariableHighlightedInput({
       <div
         ref={overlayRef}
         aria-hidden
-        className={`absolute inset-0 m-0 ${padCls} ${fontCls} whitespace-pre overflow-hidden pointer-events-none flex items-center`}
+        className={`absolute inset-0 m-0 ${padCls} ${fontCls} whitespace-pre overflow-hidden pointer-events-none flex items-center z-20`}
         style={{ lineHeight: '1.5rem' }}
       >
-        <span className="whitespace-pre">{renderTokens(tokens)}</span>
+        <span className="whitespace-pre">{renderTokens(tokens, openEnvForVariable)}</span>
       </div>
       <input
         ref={inputRef}
