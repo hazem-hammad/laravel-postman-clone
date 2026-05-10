@@ -115,10 +115,98 @@ class PostmanV21Parser
                 ],
                 (is_array($req['url'] ?? null) ? ($req['url']['query'] ?? []) : [])
             )),
-            bodyMode: $req['body']['mode'] ?? null,
-            body: $req['body']['raw'] ?? $req['body']['formdata'] ?? $req['body']['urlencoded'] ?? null,
+            bodyMode: $this->normalizeBodyMode($req['body']['mode'] ?? null),
+            body: $this->normalizeBody($req['body'] ?? null),
             auth: $req['auth'] ?? null,
         );
+    }
+
+    /**
+     * Postman v2.1 spells multipart as `formdata` and binary as `file`,
+     * but the executor (and the SPA editor) use `form-data` / `binary`.
+     * Translate at the parser boundary so downstream code only ever sees
+     * the executor-facing names.
+     */
+    protected function normalizeBodyMode(?string $mode): ?string
+    {
+        return match ($mode) {
+            'formdata' => 'form-data',
+            'file' => 'binary',
+            default => $mode,
+        };
+    }
+
+    /**
+     * Normalize the body payload to the shape `RequestExecutor::assembleBody`
+     * expects:
+     *   - raw        → string
+     *   - urlencoded → array<int, array{key,value,disabled?}>
+     *   - form-data  → array<int, array{key,value,type,filename?,disabled?}>
+     *                  (file rows in Postman use `src` instead of `value`;
+     *                  rewrite to value so the executor can fopen() it)
+     *   - binary     → string (filesystem path from body.file.src)
+     */
+    protected function normalizeBody(mixed $body): mixed
+    {
+        if (! is_array($body)) {
+            return null;
+        }
+
+        $mode = $body['mode'] ?? null;
+
+        if ($mode === 'raw') {
+            return is_string($body['raw'] ?? null) ? $body['raw'] : '';
+        }
+
+        if ($mode === 'urlencoded' && is_array($body['urlencoded'] ?? null)) {
+            return array_values(array_map(
+                fn (array $row) => [
+                    'key' => (string) ($row['key'] ?? ''),
+                    'value' => (string) ($row['value'] ?? ''),
+                    'disabled' => (bool) ($row['disabled'] ?? false),
+                ],
+                $body['urlencoded']
+            ));
+        }
+
+        if ($mode === 'formdata' && is_array($body['formdata'] ?? null)) {
+            return array_values(array_map(
+                function (array $row): array {
+                    $type = (string) ($row['type'] ?? 'text');
+                    $rawValue = $type === 'file'
+                        ? ($row['src'] ?? $row['value'] ?? '')
+                        : ($row['value'] ?? '');
+                    // Postman sometimes stores `src` as an array (multi-file
+                    // selector) — fall back to the first entry to keep the
+                    // single-file executor contract intact.
+                    if (is_array($rawValue)) {
+                        $rawValue = $rawValue[0] ?? '';
+                    }
+                    $out = [
+                        'key' => (string) ($row['key'] ?? ''),
+                        'value' => is_scalar($rawValue) ? (string) $rawValue : '',
+                        'type' => $type === 'file' ? 'file' : 'text',
+                        'disabled' => (bool) ($row['disabled'] ?? false),
+                    ];
+                    if (isset($row['filename']) && $row['filename'] !== '') {
+                        $out['filename'] = (string) $row['filename'];
+                    }
+                    return $out;
+                },
+                $body['formdata']
+            ));
+        }
+
+        if ($mode === 'file') {
+            $file = $body['file'] ?? null;
+            if (is_array($file) && isset($file['src']) && is_string($file['src'])) {
+                return $file['src'];
+            }
+            return '';
+        }
+
+        // Unknown / legacy modes — preserve previous fallback behaviour.
+        return $body['raw'] ?? $body['formdata'] ?? $body['urlencoded'] ?? null;
     }
 
     /**
