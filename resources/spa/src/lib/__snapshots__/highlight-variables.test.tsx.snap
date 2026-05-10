@@ -1,0 +1,22 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`tokenizeWithVariables > emits resolved tokens for non-secret hits 1`] = `
+[
+  {
+    "text": "https://",
+    "type": "text",
+  },
+  {
+    "isSecret": false,
+    "name": "host",
+    "resolved": true,
+    "text": "{{host}}",
+    "type": "var",
+    "value": "api.example.com",
+  },
+  {
+    "text": "/x",
+    "type": "text",
+  },
+]
+`;

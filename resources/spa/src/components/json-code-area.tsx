@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { highlightJson } from '@/lib/highlight-json';
+import { highlightJsonWithVariables } from '@/lib/highlight-json';
+import { useActiveVariables } from '@/lib/highlight-variables';
 
 type Props = {
   value: string;
@@ -21,6 +22,7 @@ type Props = {
 export function JsonCodeArea({ value, onChange, placeholder, className, style }: Props) {
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   const preRef = useRef<HTMLPreElement | null>(null);
+  const vars = useActiveVariables();
 
   // Keep the highlight layer's scroll in sync with the textarea so colors
   // don't lag when content overflows.
@@ -59,7 +61,7 @@ export function JsonCodeArea({ value, onChange, placeholder, className, style }:
         aria-hidden
         className="absolute inset-0 m-0 p-2 font-mono text-sm leading-6 whitespace-pre overflow-auto pointer-events-none"
       >
-        {highlightJson(value)}
+        {highlightJsonWithVariables(value, vars)}
         {/* Trailing newline so caret on the last line stays visible. */}
         {'\n'}
       </pre>
