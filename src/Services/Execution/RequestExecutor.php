@@ -5,8 +5,10 @@ namespace HazemHammad\PostmanClone\Services\Execution;
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Psr7\MultipartStream;
 use GuzzleHttp\Psr7\Request;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\StreamInterface;
 
 class RequestExecutor
 {
@@ -39,10 +41,11 @@ class RequestExecutor
     {
         $url = $this->buildUrl($req['url'], $req['params']);
         $headers = $this->buildHeaders($req['headers']);
-        [$body, $bodyHeaders] = $this->buildBody($req['body_mode'], $req['body']);
-        // Body-derived headers (e.g. auto Content-Type for JSON) only apply
-        // when the caller hasn't already declared the same header — case
-        // insensitive. User-set headers always win.
+        [$body, $bodyHeaders] = $this->assembleBody($req['body_mode'], $req['body']);
+        // Body-derived headers (e.g. auto Content-Type for JSON, multipart
+        // boundary, binary octet-stream) only apply when the caller hasn't
+        // already declared the same header — case insensitive. User-set
+        // headers always win.
         foreach ($bodyHeaders as $name => $value) {
             if (! $this->hasHeader($headers, $name)) {
                 $headers[$name] = $value;
@@ -130,9 +133,13 @@ class RequestExecutor
      * raw language is set to JSON, and saves the consumer from having to
      * remember to add it manually for every JSON request.
      *
-     * @return array{0:?string,1:array<string,string>}
+     * For form-data, returns a `MultipartStream` whose boundary is baked
+     * into the suggested `Content-Type`. For binary, returns an open file
+     * stream and `application/octet-stream`.
+     *
+     * @return array{0:string|StreamInterface|null,1:array<string,string>}
      */
-    protected function buildBody(?string $mode, mixed $body): array
+    protected function assembleBody(?string $mode, mixed $body): array
     {
         if ($mode === null || $body === null) {
             return [null, []];
@@ -146,6 +153,7 @@ class RequestExecutor
             return [$bodyStr, $suggested];
         }
         if ($mode === 'urlencoded' && is_array($body)) {
+            /** @var array<int, array{key:string,value:string,disabled?:bool}> $body */
             $active = array_filter($body, fn (array $r) => empty($r['disabled']));
             $parts = array_map(
                 fn (array $r) => urlencode((string) $r['key']) . '=' . urlencode((string) $r['value']),
@@ -153,7 +161,62 @@ class RequestExecutor
             );
             return [implode('&', $parts), ['Content-Type' => 'application/x-www-form-urlencoded']];
         }
-        return [(string) $body, []];
+        if ($mode === 'form-data' && is_array($body)) {
+            /** @var array<int, array{key:string,value:string,type?:string,filename?:string,disabled?:bool}> $body */
+            return $this->assembleMultipart($body);
+        }
+        if ($mode === 'binary' && is_string($body)) {
+            $handle = @fopen($body, 'rb');
+            if ($handle === false) {
+                // Fall back to an empty body rather than crashing the request —
+                // controller-level validation should catch missing files first
+                // but a defensive fallback keeps execute() total.
+                return ['', ['Content-Type' => 'application/octet-stream']];
+            }
+            return [\GuzzleHttp\Psr7\Utils::streamFor($handle), ['Content-Type' => 'application/octet-stream']];
+        }
+        return [is_string($body) ? $body : '', []];
+    }
+
+    /**
+     * Build a multipart/form-data body. Each row may be `type: 'text'`
+     * (default — value is the field value) or `type: 'file'` (value is a
+     * filesystem path opened in 'rb' mode). The returned `MultipartStream`
+     * generates its own boundary which we surface through the suggested
+     * Content-Type so the user can still override it via an explicit header.
+     *
+     * @param array<int, array{key:string,value:string,type?:string,filename?:string,disabled?:bool}> $rows
+     * @return array{0:StreamInterface,1:array<string,string>}
+     */
+    protected function assembleMultipart(array $rows): array
+    {
+        $parts = [];
+        foreach ($rows as $row) {
+            if (! empty($row['disabled'])) {
+                continue;
+            }
+            $type = $row['type'] ?? 'text';
+            $part = ['name' => (string) $row['key']];
+            if ($type === 'file' && is_string($row['value']) && $row['value'] !== '') {
+                $handle = @fopen($row['value'], 'rb');
+                if ($handle === false) {
+                    // Skip file rows that can't be opened. Controller-level
+                    // validation catches missing files for the SPA path; this
+                    // keeps direct executor calls non-fatal.
+                    continue;
+                }
+                $part['contents'] = $handle;
+                $part['filename'] = isset($row['filename']) && $row['filename'] !== ''
+                    ? (string) $row['filename']
+                    : basename($row['value']);
+            } else {
+                $part['contents'] = (string) $row['value'];
+            }
+            $parts[] = $part;
+        }
+
+        $stream = new MultipartStream($parts);
+        return [$stream, ['Content-Type' => 'multipart/form-data; boundary=' . $stream->getBoundary()]];
     }
 
     /**
