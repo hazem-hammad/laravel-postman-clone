@@ -39,4 +39,15 @@ describe('VariableHighlightedInput', () => {
     );
     expect(container.querySelector('span[style*="--pc-var-missing"]')).toBeTruthy();
   });
+
+  it('highlights variable tokens alongside Arabic content', () => {
+    const { container } = render(
+      <VariableHighlightedInput value="مرحبا {{host}} بكم" onChange={() => {}} />,
+    );
+    const tokenSpan = container.querySelector('span[style*="--pc-var-resolved"]');
+    expect(tokenSpan).toBeTruthy();
+    expect(tokenSpan?.textContent).toBe('{{host}}');
+    expect(container.textContent).toContain('مرحبا');
+    expect(container.textContent).toContain('بكم');
+  });
 });

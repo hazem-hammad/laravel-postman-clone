@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { highlightJsonWithVariables } from '@/lib/highlight-json';
-import { useActiveVariables } from '@/lib/highlight-variables';
+import { listVarsInInput, useActiveVariables } from '@/lib/highlight-variables';
+import { VarHoverPopover } from './var-hover-popover';
 
 type Props = {
   value: string;
@@ -18,11 +19,23 @@ type Props = {
  * handling — caret, selection, IME, undo, copy/paste); they see the
  * colors from the pre underneath. Both share the same font, size,
  * line-height, padding, and box so cursor position lines up exactly.
+ *
+ * Hover affordance: because the <pre> overlay is `pointer-events-none`
+ * (the textarea has to catch every mouse event for native input handling),
+ * per-token hover isn't structurally possible here. Instead we mirror
+ * `VariableHighlightedInput`: a wrapper-level hover popover that lists
+ * every `{{var}}` in the value with its resolution state. The user gets
+ * the same affordance as the URL/header/param fields.
  */
 export function JsonCodeArea({ value, onChange, placeholder, className, style }: Props) {
   const taRef = useRef<HTMLTextAreaElement | null>(null);
   const preRef = useRef<HTMLPreElement | null>(null);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
   const vars = useActiveVariables();
+  const [hovering, setHovering] = useState(false);
+
+  const inputVars = listVarsInInput(value, vars);
+  const hasVars = inputVars.length > 0;
 
   // Keep the highlight layer's scroll in sync with the textarea so colors
   // don't lag when content overflows.
@@ -55,7 +68,13 @@ export function JsonCodeArea({ value, onChange, placeholder, className, style }:
   };
 
   return (
-    <div className={`relative ${className ?? ''}`} style={style}>
+    <div
+      ref={wrapperRef}
+      className={`relative ${className ?? ''}`}
+      style={style}
+      onMouseEnter={() => hasVars && setHovering(true)}
+      onMouseLeave={() => setHovering(false)}
+    >
       <pre
         ref={preRef}
         aria-hidden
@@ -81,6 +100,9 @@ export function JsonCodeArea({ value, onChange, placeholder, className, style }:
         "
         style={{ caretColor: 'var(--pc-fg)' }}
       />
+      {hovering && hasVars ? (
+        <VarHoverPopover anchorRef={wrapperRef} vars={inputVars} />
+      ) : null}
     </div>
   );
 }
