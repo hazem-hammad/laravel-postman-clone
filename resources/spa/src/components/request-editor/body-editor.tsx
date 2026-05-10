@@ -132,6 +132,15 @@ export function BodyEditor({ tabId }: { tabId: string }) {
     }
   };
 
+  const minifyJson = () => {
+    try {
+      const minified = JSON.stringify(JSON.parse(bodyText));
+      update(tabId, { body: minified });
+    } catch {
+      // not valid JSON; leave body unchanged
+    }
+  };
+
   const setMode = (mode: ModeValue) => {
     update(tabId, {
       bodyMode: mode === '' ? null : mode,
@@ -188,6 +197,13 @@ export function BodyEditor({ tabId }: { tabId: string }) {
               title="Pretty-print JSON"
             >
               Format
+            </button>
+            <button
+              onClick={minifyJson}
+              className="text-[11px] px-2 py-1 rounded-md border border-line-subtle bg-surface-2 hover:bg-surface-hover text-fg"
+              title="Minify JSON"
+            >
+              Minify
             </button>
           </div>
         ) : null}

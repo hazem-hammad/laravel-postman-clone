@@ -171,3 +171,18 @@ describe('BodyEditor JSON validation indicator', () => {
   });
 });
 
+describe('BodyEditor Minify button', () => {
+  it('Minify then Format produces canonical 2-space output', () => {
+    seedTab({ bodyMode: 'raw', body: '{ "x":   1 }' });
+    render(<BodyEditor tabId="t1" />);
+
+    fireEvent.click(screen.getByRole('button', { name: /minify/i }));
+    expect(useTabsStore.getState().tabs[0].body).toBe('{"x":1}');
+
+    fireEvent.click(screen.getByRole('button', { name: /^format$/i }));
+    expect(useTabsStore.getState().tabs[0].body).toBe(
+      JSON.stringify(JSON.parse('{ "x":   1 }'), null, 2),
+    );
+  });
+});
+
