@@ -24,7 +24,7 @@ class RunRequestPayload extends FormRequest
             'params.*.key' => ['required_with:params', 'string'],
             'params.*.value' => ['present', 'string'],
             'params.*.disabled' => ['nullable', 'boolean'],
-            'body_mode' => ['nullable', 'string', 'in:raw,urlencoded,formdata'],
+            'body_mode' => ['nullable', 'string', 'in:raw,urlencoded,form-data,binary'],
             'body' => ['nullable'],
             'environment_id' => ['nullable', 'string'],
             'collection_id' => ['nullable', 'string'],

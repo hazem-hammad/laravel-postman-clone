@@ -12,7 +12,10 @@ use HazemHammad\PostmanClone\Services\Execution\VariableSubstitutor;
 use HazemHammad\PostmanClone\Services\History\HistoryRecorder;
 use HazemHammad\PostmanClone\Support\SecretMasker;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Validator;
 
 class RequestRunnerController extends Controller
 {
@@ -23,9 +26,43 @@ class RequestRunnerController extends Controller
     ) {
     }
 
-    public function store(RunRequestPayload $request): JsonResponse
+    public function store(Request $request): JsonResponse
     {
-        $payload = $request->validated();
+        // Multipart path: form-data with file rows or a binary body. The SPA
+        // sends the run as multipart with a JSON-encoded `payload` form
+        // field plus uploaded files keyed by `body`/`body.<index>`. The
+        // controller substitutes uploaded-file paths back into the body
+        // before validating and forwarding to the executor.
+        $payload = $request->isJson()
+            ? $request->json()->all()
+            : $this->mergeMultipartPayload($request);
+
+        // Cast Validator::make's input from mixed for static analysis sake.
+        if (! is_array($payload)) {
+            return response()->json(['message' => 'Invalid payload'], 422);
+        }
+
+        $validator = Validator::make($payload, (new RunRequestPayload())->rules());
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validation failed',
+                'errors' => $validator->errors()->toArray(),
+            ], 422);
+        }
+        /** @var array{
+         *   method:string,
+         *   url:string,
+         *   headers?:array<int, array{key:string,value:string,disabled?:bool}>|null,
+         *   params?:array<int, array{key:string,value:string,disabled?:bool}>|null,
+         *   body_mode?:?string,
+         *   body?:mixed,
+         *   environment_id?:?string,
+         *   collection_id?:?string,
+         *   request_id?:?string,
+         *   request_name?:?string
+         * } $payload */
+        $payload = $validator->validated();
+
         $envId = $payload['environment_id'] ?? null;
         $vars = $this->resolver->resolve($envId);
         $secrets = $envId !== null ? $this->resolver->secrets($envId) : [];
@@ -151,6 +188,67 @@ class RequestRunnerController extends Controller
             ],
             $rows,
         );
+    }
+
+    /**
+     * Decode the multipart `payload` form field and substitute uploaded-file
+     * paths into the request body. The SPA sends file rows / binary bodies
+     * with placeholder values of the form `file:<key>` (e.g. `file:body`,
+     * `file:1`); this helper resolves each placeholder against the
+     * `$request->files` map and replaces it with the file's real
+     * filesystem path so the executor can stream it as-is.
+     *
+     * @return array<string, mixed>
+     */
+    private function mergeMultipartPayload(Request $request): array
+    {
+        $raw = $request->input('payload');
+        if (! is_string($raw) || $raw === '') {
+            return [];
+        }
+        $decoded = json_decode($raw, associative: true);
+        if (! is_array($decoded)) {
+            return [];
+        }
+        /** @var array<string, mixed> $decoded */
+
+        $files = $request->file('body');
+
+        $resolveFileRef = function (mixed $value) use ($files): mixed {
+            if (! is_string($value) || ! str_starts_with($value, 'file:')) {
+                return $value;
+            }
+            $ref = substr($value, 5);
+            // Single file (binary mode) — `body` field is the upload directly.
+            if ($ref === 'body' && $files instanceof UploadedFile) {
+                return $files->getRealPath();
+            }
+            // Indexed map (form-data file rows) — `body[<index>]` array.
+            if (is_array($files) && isset($files[$ref]) && $files[$ref] instanceof UploadedFile) {
+                return $files[$ref]->getRealPath();
+            }
+            return $value;
+        };
+
+        $bodyMode = $decoded['body_mode'] ?? null;
+        $body = $decoded['body'] ?? null;
+
+        if ($bodyMode === 'binary') {
+            $decoded['body'] = $resolveFileRef($body);
+        } elseif ($bodyMode === 'form-data' && is_array($body)) {
+            /** @var array<int, array<string, mixed>> $body */
+            $decoded['body'] = array_map(
+                function (array $row) use ($resolveFileRef): array {
+                    if (($row['type'] ?? null) === 'file') {
+                        $row['value'] = $resolveFileRef($row['value'] ?? null);
+                    }
+                    return $row;
+                },
+                $body,
+            );
+        }
+
+        return $decoded;
     }
 
     /**

@@ -1,0 +1,116 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { BodyEditor } from './body-editor';
+import { useTabsStore } from '@/stores/tabs-store';
+import { useEnvironmentsStore } from '@/stores/environments-store';
+
+function seedTab(patch: Record<string, unknown> = {}) {
+  useTabsStore.setState({
+    tabs: [
+      {
+        id: 't1',
+        collectionId: null,
+        requestId: null,
+        name: 'New Request',
+        method: 'POST',
+        url: 'https://api.example.com/x',
+        headers: [],
+        params: [],
+        bodyMode: null,
+        body: null,
+        subTab: 'body',
+        lastResult: null,
+        sending: false,
+        dirty: false,
+        ...patch,
+      },
+    ],
+    activeId: 't1',
+    recentlyClosedKeys: [],
+  });
+}
+
+beforeEach(() => {
+  useEnvironmentsStore.setState({
+    environments: [
+      {
+        id: 'test',
+        variables: [
+          { name: 'host', value: 'api.example.com', is_secret: false, source: 'config' },
+        ],
+      },
+    ],
+    activeId: 'test',
+  });
+  seedTab();
+});
+
+describe('BodyEditor tab strip', () => {
+  it('renders the five body-mode tabs and switches mode on click', () => {
+    render(<BodyEditor tabId="t1" />);
+
+    // Tab strip exists with the five mode buttons.
+    expect(screen.getByRole('tab', { name: 'none' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'raw' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'urlencoded' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'form-data' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'binary' })).toBeInTheDocument();
+
+    // Default 'none' is selected.
+    expect(screen.getByRole('tab', { name: 'none' })).toHaveAttribute('aria-selected', 'true');
+
+    // Switch to form-data — store reflects the new mode.
+    fireEvent.click(screen.getByRole('tab', { name: 'form-data' }));
+    expect(useTabsStore.getState().tabs[0].bodyMode).toBe('form-data');
+    expect(useTabsStore.getState().tabs[0].body).toEqual([]);
+  });
+
+  it('urlencoded panel renders a key/value table', () => {
+    seedTab({ bodyMode: 'urlencoded', body: [{ key: 'k', value: 'v' }] });
+    render(<BodyEditor tabId="t1" />);
+    // KeyValueTable renders the key column header.
+    expect(screen.getByText('Key')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('k')).toBeInTheDocument();
+  });
+
+  it('form-data panel exposes a text/file row toggle that swaps the value cell', () => {
+    seedTab({
+      bodyMode: 'form-data',
+      body: [{ key: 'avatar', value: '', type: 'text' }],
+    });
+    render(<BodyEditor tabId="t1" />);
+
+    const typeSelect = screen.getByLabelText('row 0 type') as HTMLSelectElement;
+    expect(typeSelect.value).toBe('text');
+
+    // Switch to file: the value cell is now a file input.
+    fireEvent.change(typeSelect, { target: { value: 'file' } });
+    expect(useTabsStore.getState().tabs[0].body).toEqual([
+      expect.objectContaining({ key: 'avatar', type: 'file', value: '' }),
+    ]);
+    expect(screen.getByLabelText('row 0 file')).toBeInTheDocument();
+  });
+
+  it('binary panel exposes a file picker that stores the File on the tab', () => {
+    seedTab({ bodyMode: 'binary', body: null });
+    render(<BodyEditor tabId="t1" />);
+
+    const picker = screen.getByLabelText('binary body file') as HTMLInputElement;
+
+    const file = new File(['HELLO'], 'thing.bin', { type: 'application/octet-stream' });
+    fireEvent.change(picker, { target: { files: [file] } });
+
+    const stored = useTabsStore.getState().tabs[0].body;
+    expect(stored).toBeInstanceOf(File);
+    expect((stored as File).name).toBe('thing.bin');
+  });
+
+  it('switching from raw to urlencoded resets the body to an empty row list', () => {
+    seedTab({ bodyMode: 'raw', body: '{"a":1}' });
+    render(<BodyEditor tabId="t1" />);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'urlencoded' }));
+    expect(useTabsStore.getState().tabs[0].bodyMode).toBe('urlencoded');
+    expect(useTabsStore.getState().tabs[0].body).toEqual([]);
+  });
+});

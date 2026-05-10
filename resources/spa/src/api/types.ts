@@ -30,6 +30,23 @@ export type Bootstrap = {
 
 export type KeyValue = { key: string; value: string; disabled?: boolean };
 
+/**
+ * One row in a form-data multipart body. `type: 'text'` (default) carries
+ * a string `value`; `type: 'file'` carries a browser-side `File` object,
+ * which is serialised into a multipart upload at send time. The `value`
+ * field is only meaningful for text rows; `filename` is a display-only
+ * mirror of `file?.name` and survives store rehydration after a reload
+ * even though the `File` itself does not.
+ */
+export type FormDataRow = {
+  key: string;
+  value: string;
+  type: 'text' | 'file';
+  file?: File | null;
+  filename?: string;
+  disabled?: boolean;
+};
+
 export type RequestNode = {
   type: 'request';
   id: string;
