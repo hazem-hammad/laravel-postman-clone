@@ -27,25 +27,29 @@ class OAuth2TokenCache
      * Return a cached access token, or call $fetcher and cache its result.
      * The fetcher must return `['access_token' => string, 'expires_in' => int]`.
      *
-     * @param callable(): array{access_token: string, expires_in: int} $fetcher
+     * @param callable(): array<string, mixed> $fetcher
      */
     public function getOrFetch(string $cacheKey, callable $fetcher): string
     {
         $store = $this->load();
         $now = time();
 
-        if (
-            isset($store[$cacheKey]['access_token'], $store[$cacheKey]['expires_at'])
-            && is_string($store[$cacheKey]['access_token'])
-            && is_int($store[$cacheKey]['expires_at'])
-            && $store[$cacheKey]['expires_at'] > $now + self::SAFETY_SECONDS
-        ) {
-            return $store[$cacheKey]['access_token'];
+        if (isset($store[$cacheKey])) {
+            $entry = $store[$cacheKey];
+            if (
+                isset($entry['access_token'], $entry['expires_at'])
+                && is_string($entry['access_token'])
+                && is_int($entry['expires_at'])
+                && $entry['expires_at'] > $now + self::SAFETY_SECONDS
+            ) {
+                return $entry['access_token'];
+            }
         }
 
+        /** @var array<string, mixed> $fresh */
         $fresh = $fetcher();
-        $token = (string) ($fresh['access_token'] ?? '');
-        $expiresIn = (int) ($fresh['expires_in'] ?? 0);
+        $token = is_string($fresh['access_token'] ?? null) ? (string) $fresh['access_token'] : '';
+        $expiresIn = isset($fresh['expires_in']) ? (int) $fresh['expires_in'] : 0;
 
         $store[$cacheKey] = [
             'access_token' => $token,
@@ -71,7 +75,7 @@ class OAuth2TokenCache
     }
 
     /**
-     * @return array<string, array{access_token: string, expires_at: int}>
+     * @return array<string, array<string, mixed>>
      */
     private function load(): array
     {
@@ -86,12 +90,12 @@ class OAuth2TokenCache
         if (! is_array($decoded)) {
             return [];
         }
-        /** @var array<string, array{access_token: string, expires_at: int}> $decoded */
+        /** @var array<string, array<string, mixed>> $decoded */
         return $decoded;
     }
 
     /**
-     * @param array<string, array{access_token: string, expires_at: int}> $store
+     * @param array<string, array<string, mixed>> $store
      */
     private function save(array $store): void
     {

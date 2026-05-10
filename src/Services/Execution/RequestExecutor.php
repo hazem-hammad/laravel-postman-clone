@@ -7,11 +7,15 @@ use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\MultipartStream;
 use GuzzleHttp\Psr7\Request;
+use HazemHammad\PostmanClone\Services\Auth\AuthSchemeApplier;
+use HazemHammad\PostmanClone\Services\Auth\OAuth2TokenCache;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
 
 class RequestExecutor
 {
+    private readonly AuthSchemeApplier $authApplier;
+
     /**
      * @param array{
      *   timeout_seconds:int|float,
@@ -24,7 +28,9 @@ class RequestExecutor
     public function __construct(
         private readonly Client $client,
         private readonly array $config,
+        private readonly ?OAuth2TokenCache $oauthCache = null,
     ) {
+        $this->authApplier = new AuthSchemeApplier();
     }
 
     /**
@@ -34,29 +40,61 @@ class RequestExecutor
      *   headers:array<int, array{key:string,value:string,disabled?:bool}>,
      *   params:array<int, array{key:string,value:string,disabled?:bool}>,
      *   body_mode:?string,
-     *   body:mixed
+     *   body:mixed,
+     *   auth?:?array<string, mixed>
      * } $req
      */
     public function execute(array $req): ResultDto
     {
-        $url = $this->buildUrl($req['url'], $req['params']);
-        $headers = $this->buildHeaders($req['headers']);
-        [$body, $bodyHeaders] = $this->assembleBody($req['body_mode'], $req['body']);
+        // Apply the auth scheme BEFORE building the URL — api_key with
+        // in='query' lands in params and must be picked up by buildUrl().
+        $auth = $req['auth'] ?? null;
+        $activeHeaders = $req['headers'];
+        $activeParams = $req['params'];
+        $oauthCacheKey = null;
+
+        if (is_array($auth) && isset($auth['type'])) {
+            if ($auth['type'] === 'oauth2_client_credentials') {
+                $oauthCacheKey = $this->oauthCacheKey($auth);
+                $token = $this->fetchOAuthToken($auth, $oauthCacheKey);
+                $applied = $this->authApplier->apply(
+                    $this->stripDisabledFlags($activeHeaders),
+                    $this->stripDisabledFlags($activeParams),
+                    ['type' => 'bearer', 'token' => $token],
+                );
+            } else {
+                $applied = $this->authApplier->apply(
+                    $this->stripDisabledFlags($activeHeaders),
+                    $this->stripDisabledFlags($activeParams),
+                    $auth,
+                );
+            }
+            $activeHeaders = $applied['headers'];
+            $activeParams = $applied['params'];
+        }
+
+        $cap = (int) ($this->config['response_body_cap_mb'] * 1024 * 1024);
+        $start = microtime(true);
+
+        $sendOnce = function (array $hdrRows, array $paramRows) use ($req) {
+            $url = $this->buildUrl($req['url'], $paramRows);
+            $headers = $this->buildHeaders($hdrRows);
+            [$body, $bodyHeaders] = $this->assembleBody($req['body_mode'], $req['body']);
+            foreach ($bodyHeaders as $name => $value) {
+                if (! $this->hasHeader($headers, $name)) {
+                    $headers[$name] = $value;
+                }
+            }
+            return [$url, $headers, $body];
+        };
+
+        [$url, $headers, $body] = $sendOnce($activeHeaders, $activeParams);
         // Body-derived headers (e.g. auto Content-Type for JSON, multipart
         // boundary, binary octet-stream) only apply when the caller hasn't
         // already declared the same header — case insensitive. User-set
         // headers always win.
-        foreach ($bodyHeaders as $name => $value) {
-            if (! $this->hasHeader($headers, $name)) {
-                $headers[$name] = $value;
-            }
-        }
-
         $request = new Request($req['method'], $url, $headers, $body);
 
-        $cap = (int) ($this->config['response_body_cap_mb'] * 1024 * 1024);
-
-        $start = microtime(true);
         try {
             $response = $this->client->send($request, [
                 'timeout' => $this->config['timeout_seconds'],
@@ -66,6 +104,36 @@ class RequestExecutor
                 'verify' => $this->config['verify_tls'],
                 'http_errors' => false,
             ]);
+
+            // OAuth2 401-refresh-retry: a stale cached token is the most
+            // common cause of an unexpected 401, and the cure is one extra
+            // round-trip. We retry exactly once. If the upstream rejects
+            // the fresh token too, the caller sees the second 401 with no
+            // further attempts.
+            if (
+                $response->getStatusCode() === 401
+                && $oauthCacheKey !== null
+                && $this->oauthCache !== null
+                && is_array($auth)
+            ) {
+                $this->oauthCache->forceExpire($oauthCacheKey);
+                $token = $this->fetchOAuthToken($auth, $oauthCacheKey);
+                $reapplied = $this->authApplier->apply(
+                    $this->stripDisabledFlags($req['headers']),
+                    $this->stripDisabledFlags($req['params']),
+                    ['type' => 'bearer', 'token' => $token],
+                );
+                [$url, $headers, $body] = $sendOnce($reapplied['headers'], $reapplied['params']);
+                $request = new Request($req['method'], $url, $headers, $body);
+                $response = $this->client->send($request, [
+                    'timeout' => $this->config['timeout_seconds'],
+                    'allow_redirects' => $this->config['follow_redirects']
+                        ? ['max' => $this->config['max_redirects'], 'strict' => false, 'referer' => false]
+                        : false,
+                    'verify' => $this->config['verify_tls'],
+                    'http_errors' => false,
+                ]);
+            }
         } catch (ConnectException $e) {
             $msg = $e->getMessage();
             $kind = 'network';
@@ -244,6 +312,99 @@ class RequestExecutor
         } catch (\JsonException) {
             return false;
         }
+    }
+
+    /**
+     * Drop the `disabled` key from each row so the auth applier sees the
+     * shape it expects (`{key, value}` only). Disabled rows are excluded
+     * here — they're effectively absent for both the wire request and for
+     * the applier's "user-set value wins" check.
+     *
+     * @param array<int, array{key:string,value:string,disabled?:bool}> $rows
+     * @return array<int, array{key:string,value:string}>
+     */
+    protected function stripDisabledFlags(array $rows): array
+    {
+        $active = array_filter($rows, fn (array $r) => empty($r['disabled']));
+        return array_values(array_map(
+            fn (array $r): array => ['key' => (string) $r['key'], 'value' => (string) $r['value']],
+            $active,
+        ));
+    }
+
+    /**
+     * Cache key for an OAuth2 client-credentials token. Hashing
+     * (token_url, client_id, scope) keeps tokens isolated when the same
+     * cache backs multiple distinct OAuth2 configs in a single workspace.
+     *
+     * @param array<string, mixed> $auth
+     */
+    protected function oauthCacheKey(array $auth): string
+    {
+        $signature = ($auth['token_url'] ?? '')
+            . '|' . ($auth['client_id'] ?? '')
+            . '|' . ($auth['scope'] ?? '');
+        return substr(sha1((string) $signature), 0, 32);
+    }
+
+    /**
+     * Fetch (or read cached) an OAuth2 client-credentials access token.
+     * Reuses the executor's Guzzle client for the token request — this
+     * lets tests queue both the token-fetch response and the actual
+     * request response on the same MockHandler.
+     *
+     * @param array<string, mixed> $auth
+     */
+    protected function fetchOAuthToken(array $auth, string $cacheKey): string
+    {
+        if ($this->oauthCache === null) {
+            // No cache wired in (direct executor instantiation in a test
+            // that doesn't care about auth). Best-effort: return empty so
+            // the resulting Bearer header is empty rather than crashing.
+            return '';
+        }
+
+        $client = $this->client;
+        $config = $this->config;
+
+        return $this->oauthCache->getOrFetch($cacheKey, function () use ($auth, $client, $config): array {
+            $tokenUrl = (string) ($auth['token_url'] ?? '');
+            $clientId = (string) ($auth['client_id'] ?? '');
+            $clientSecret = (string) ($auth['client_secret'] ?? '');
+            $scope = $auth['scope'] ?? null;
+
+            $form = ['grant_type' => 'client_credentials'];
+            if (is_string($scope) && $scope !== '') {
+                $form['scope'] = $scope;
+            }
+            $body = http_build_query($form);
+
+            $request = new Request(
+                'POST',
+                $tokenUrl,
+                [
+                    'Authorization' => 'Basic ' . base64_encode($clientId . ':' . $clientSecret),
+                    'Content-Type' => 'application/x-www-form-urlencoded',
+                    'Accept' => 'application/json',
+                ],
+                $body,
+            );
+            $response = $client->send($request, [
+                'timeout' => $config['timeout_seconds'],
+                'verify' => $config['verify_tls'],
+                'http_errors' => false,
+            ]);
+
+            $decoded = json_decode((string) $response->getBody(), associative: true);
+            $token = is_array($decoded) && is_string($decoded['access_token'] ?? null)
+                ? (string) $decoded['access_token']
+                : '';
+            $expires = is_array($decoded) && isset($decoded['expires_in'])
+                ? (int) $decoded['expires_in']
+                : 3600;
+
+            return ['access_token' => $token, 'expires_in' => $expires];
+        });
     }
 
     protected function buildResult(ResponseInterface $response, int $cap, int $timingMs): ResultDto

@@ -18,7 +18,7 @@ class AuthSchemeApplier
     /**
      * @param array<int, array{key: string, value: string}> $existingHeaders
      * @param array<int, array{key: string, value: string}> $existingParams
-     * @param array{type: string, ...} $scheme
+     * @param array<string, mixed> $scheme
      * @return array{headers: array<int, array{key: string, value: string}>, params: array<int, array{key: string, value: string}>}
      */
     public function apply(array $existingHeaders, array $existingParams, array $scheme): array
