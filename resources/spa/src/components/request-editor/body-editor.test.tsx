@@ -1,5 +1,21 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+
+// MonacoArea dynamically imports @monaco-editor/react. Real Monaco needs
+// canvas/ResizeObserver which happy-dom does not implement, so we mock
+// the wrapper to a deterministic textarea — the BodyEditor tests only
+// care about the surrounding tab-strip and store wiring, not Monaco
+// internals.
+vi.mock('@monaco-editor/react', () => ({
+  Editor: ({ value, onChange }: { value: string; onChange?: (v: string | undefined) => void }) => (
+    <textarea
+      data-testid="monaco-stub"
+      value={value}
+      onChange={(e) => onChange?.(e.target.value)}
+    />
+  ),
+}));
+
 import { BodyEditor } from './body-editor';
 import { useTabsStore } from '@/stores/tabs-store';
 import { useEnvironmentsStore } from '@/stores/environments-store';
@@ -18,6 +34,7 @@ function seedTab(patch: Record<string, unknown> = {}) {
         params: [],
         bodyMode: null,
         body: null,
+        auth: null,
         subTab: 'body',
         lastResult: null,
         sending: false,

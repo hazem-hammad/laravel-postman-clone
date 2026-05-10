@@ -21,6 +21,9 @@
         window.__POSTMAN_CLONE__ = @json([
             'theme' => $theme,
             'route_prefix' => $route_prefix,
+            'config' => [
+                'editor' => $editor_config ?? ['experimental_legacy_textarea' => false],
+            ],
         ]);
     </script>
     @if($manifest['js'])

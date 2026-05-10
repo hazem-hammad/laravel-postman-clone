@@ -109,6 +109,24 @@ To use your app's main DB instead:
 POSTMAN_CLONE_STORAGE=database
 ```
 
+### Editor
+
+The request body and response body use a lazy-loaded Monaco editor as of
+v0.2.2. Monaco ships in its own JS chunk and is fetched the first time
+the editor mounts, so the initial SPA bundle stays small.
+
+If Monaco breaks for an environment (some embed contexts disallow `eval`
+or web workers), the legacy textarea-overlay editor can be re-enabled
+without redeploying:
+
+```php
+'editor' => [
+    'experimental_legacy_textarea' => true, // v0.2.2 fallback, removed in v0.3
+],
+```
+
+This flag exists for one release and will be removed in v0.3.
+
 ## What's not in v0.1 (and where it's going)
 
 | Deferred | Plan |

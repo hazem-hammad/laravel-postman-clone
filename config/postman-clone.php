@@ -20,6 +20,16 @@ return [
         'default_mode' => 'system',
     ],
 
+    // Front-end runtime feature flags — exposed to the SPA via the
+    // bootstrap script. Useful for short-lived cutovers where you want
+    // the option to revert without rebuilding the SPA bundle.
+    'editor' => [
+        // Re-enable the legacy textarea-overlay JSON editor used before
+        // v0.2.2 in case Monaco breaks for an embed/CSP context. Will be
+        // removed in v0.3 once Monaco has shipped one release.
+        'experimental_legacy_textarea' => false,
+    ],
+
     'storage' => [
         'driver' => env('POSTMAN_CLONE_STORAGE', 'sqlite'),
         'connection' => null,

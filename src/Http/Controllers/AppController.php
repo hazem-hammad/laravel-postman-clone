@@ -12,6 +12,12 @@ class AppController extends Controller
         return response()->view('postman-clone::app', [
             'theme' => config('postman-clone.theme'),
             'route_prefix' => config('postman-clone.route.prefix'),
+            'editor_config' => [
+                'experimental_legacy_textarea' => (bool) config(
+                    'postman-clone.editor.experimental_legacy_textarea',
+                    false,
+                ),
+            ],
             'manifest' => $this->loadManifest(),
         ]);
     }

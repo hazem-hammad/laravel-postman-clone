@@ -1,5 +1,7 @@
 import { useTabsStore } from '@/stores/tabs-store';
 import { JsonCodeArea } from '@/components/json-code-area';
+import { MonacoArea } from '@/components/monaco-area';
+import { config } from '@/lib/config';
 import { KeyValueTable } from './key-value-table';
 import { BodyFormData } from './body-form-data';
 import { BodyBinary } from './body-binary';
@@ -96,13 +98,22 @@ export function BodyEditor({ tabId }: { tabId: string }) {
         ) : null}
       </div>
       {currentMode === 'raw' ? (
-        <JsonCodeArea
-          value={bodyText}
-          onChange={(next) => update(tabId, { body: next })}
-          placeholder='{"name": "value"}'
-          className="flex-1 min-h-[10rem] border border-line-subtle rounded-md overflow-hidden"
-          style={{ background: 'var(--pc-code-bg)' }}
-        />
+        config.editor.experimental_legacy_textarea ? (
+          <JsonCodeArea
+            value={bodyText}
+            onChange={(next) => update(tabId, { body: next })}
+            placeholder='{"name": "value"}'
+            className="flex-1 min-h-[10rem] border border-line-subtle rounded-md overflow-hidden"
+            style={{ background: 'var(--pc-code-bg)' }}
+          />
+        ) : (
+          <MonacoArea
+            value={bodyText}
+            onChange={(next) => update(tabId, { body: next })}
+            language="json"
+            className="flex-1 min-h-[10rem] border border-line-subtle rounded-md overflow-hidden"
+          />
+        )
       ) : currentMode === 'urlencoded' ? (
         <KeyValueTable
           rows={Array.isArray(tab.body) ? (tab.body as KeyValue[]) : []}
