@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTabsStore } from '@/stores/tabs-store';
 import { useOverridesStore } from '@/stores/overrides-store';
 import { useCollectionsStore } from '@/stores/collections-store';
@@ -5,6 +6,7 @@ import { findRequestPath } from '@/lib/find-request';
 import { syncParamsFromUrl } from '@/lib/url-params-sync';
 import { methodTextClass } from '@/lib/method-style';
 import { VariableHighlightedInput } from '@/components/variable-highlighted-input';
+import { CurlImportDialog } from '@/components/curl-import-dialog';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
@@ -17,7 +19,28 @@ export function MethodUrlBar({ tabId, onSend }: { tabId: string; onSend: () => v
   const overrides = useOverridesStore((s) => s.overrides);
   const ensureLoaded = useCollectionsStore((s) => s.ensureLoaded);
   const loaded = useCollectionsStore((s) => s.loaded);
+  const [curlImportText, setCurlImportText] = useState<string | null>(null);
   if (!tab) return null;
+
+  // Smart paste: if the clipboard begins with `curl ` (after trim), open
+  // the import dialog instead of letting the text land in the URL field.
+  // Anything else falls through to the default paste behavior — typing
+  // a normal URL or pasting one mid-edit must keep working unchanged.
+  const onUrlPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const text = e.clipboardData?.getData('text') ?? '';
+    const trimmed = text.trim();
+    // Tolerate a leading shell prompt; parse-curl handles `$ curl ...` too.
+    const looksLikeCurl =
+      trimmed.startsWith('curl ') ||
+      trimmed.startsWith('curl\t') ||
+      trimmed.startsWith('curl\n') ||
+      trimmed === 'curl' ||
+      trimmed.startsWith('$ curl ') ||
+      trimmed.startsWith('> curl ');
+    if (!looksLikeCurl) return;
+    e.preventDefault();
+    setCurlImportText(text);
+  };
 
   const canSaveRestore = !!tab.collectionId && !!tab.requestId;
   const hasOverride =
@@ -134,7 +157,8 @@ export function MethodUrlBar({ tabId, onSend }: { tabId: string; onSend: () => v
                 params: syncParamsFromUrl(next, tab.params),
               })
             }
-            placeholder="Enter URL or paste text"
+            onPaste={onUrlPaste}
+            placeholder="Enter URL or paste curl"
             className="flex-1"
             inputClassName="text-fg"
           />
@@ -147,6 +171,13 @@ export function MethodUrlBar({ tabId, onSend }: { tabId: string; onSend: () => v
           {tab.sending ? 'Sending…' : 'Send'}
         </button>
       </div>
+      {curlImportText !== null ? (
+        <CurlImportDialog
+          tabId={tabId}
+          text={curlImportText}
+          onClose={() => setCurlImportText(null)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -17,6 +17,12 @@ type Props = {
   /** Smaller "compact" styling for use inside table rows. */
   compact?: boolean;
   type?: 'text' | 'url';
+  /**
+   * Forwarded to the underlying <input>'s `onPaste`. The URL bar uses
+   * this to intercept curl pastes (smart-paste); leave undefined for
+   * the default browser behavior.
+   */
+  onPaste?: (e: React.ClipboardEvent<HTMLInputElement>) => void;
 };
 
 /**
@@ -37,6 +43,7 @@ export function VariableHighlightedInput({
   inputClassName,
   compact = false,
   type = 'text',
+  onPaste,
 }: Props) {
   const vars = useActiveVariables();
   const openEnvForVariable = useUiStore((s) => s.openEnvPanelForVariable);
@@ -80,6 +87,7 @@ export function VariableHighlightedInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onScroll={syncScroll}
+        onPaste={onPaste}
         placeholder={placeholder}
         spellCheck={false}
         autoComplete="off"
