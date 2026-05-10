@@ -131,3 +131,43 @@ describe('BodyEditor tab strip', () => {
     expect(useTabsStore.getState().tabs[0].body).toEqual([]);
   });
 });
+
+describe('BodyEditor JSON validation indicator', () => {
+  it('shows a Valid JSON checkmark when body parses cleanly', async () => {
+    seedTab({ bodyMode: 'raw', body: '{"x":1}' });
+    render(<BodyEditor tabId="t1" />);
+
+    // Indicator is debounced by 250ms; advance fake timers, but vitest's
+    // default config has real timers, so just await the next tick a few
+    // times. The debounce is short enough that a microtask flush + 300ms
+    // wait covers it.
+    await new Promise((r) => setTimeout(r, 300));
+
+    expect(screen.getByTitle('Valid JSON')).toBeInTheDocument();
+  });
+
+  it('shows an invalid-JSON marker with line:col in the title for broken input', async () => {
+    seedTab({ bodyMode: 'raw', body: '{"x"' });
+    render(<BodyEditor tabId="t1" />);
+
+    await new Promise((r) => setTimeout(r, 300));
+
+    // The marker has aria-label='Invalid JSON' and a title that contains
+    // a line:col coordinate (e.g. '1:5 ...'). We don't pin the exact
+    // engine error string — just the presence of a coordinate.
+    const marker = screen.getByLabelText('Invalid JSON');
+    expect(marker).toBeInTheDocument();
+    expect(marker.getAttribute('title') ?? '').toMatch(/\d+:\d+/);
+  });
+
+  it('renders no validation indicator when the body is empty', async () => {
+    seedTab({ bodyMode: 'raw', body: '' });
+    render(<BodyEditor tabId="t1" />);
+
+    await new Promise((r) => setTimeout(r, 300));
+
+    expect(screen.queryByTitle('Valid JSON')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Invalid JSON')).not.toBeInTheDocument();
+  });
+});
+
