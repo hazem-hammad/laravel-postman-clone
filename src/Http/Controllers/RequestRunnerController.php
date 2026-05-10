@@ -6,6 +6,7 @@ use GuzzleHttp\Client;
 use HazemHammad\PostmanClone\Exceptions\UnresolvedVariableException;
 use HazemHammad\PostmanClone\Http\Requests\PreviewRequestPayload;
 use HazemHammad\PostmanClone\Http\Requests\RunRequestPayload;
+use HazemHammad\PostmanClone\Services\Auth\OAuth2TokenCache;
 use HazemHammad\PostmanClone\Services\Environments\EnvironmentResolver;
 use HazemHammad\PostmanClone\Services\Execution\RequestExecutor;
 use HazemHammad\PostmanClone\Services\Execution\VariableSubstitutor;
@@ -56,6 +57,7 @@ class RequestRunnerController extends Controller
          *   params?:array<int, array{key:string,value:string,disabled?:bool}>|null,
          *   body_mode?:?string,
          *   body?:mixed,
+         *   auth?:?array<string, mixed>,
          *   environment_id?:?string,
          *   collection_id?:?string,
          *   request_id?:?string,
@@ -74,6 +76,11 @@ class RequestRunnerController extends Controller
             $resolvedBody = is_string($payload['body'] ?? null)
                 ? $this->substitutor->substitute($payload['body'], $vars)
                 : ($payload['body'] ?? null);
+            // Auth field values can carry `{{var}}` references too — a token
+            // url, client id, or even the bearer token itself is the kind of
+            // thing the user normally keeps in an env file. Substitute every
+            // string scalar so the executor receives concrete values.
+            $resolvedAuth = $this->resolveAuth($payload['auth'] ?? null, $vars);
         } catch (UnresolvedVariableException $e) {
             return response()->json([
                 'error' => ['kind' => 'unresolved_variable', 'missing' => $e->missing],
@@ -83,6 +90,7 @@ class RequestRunnerController extends Controller
         $executor = new RequestExecutor(
             app(Client::class),
             config('postman-clone.execution'),
+            $this->oauthCache(),
         );
 
         $result = $executor->execute([
@@ -92,6 +100,7 @@ class RequestRunnerController extends Controller
             'params' => $resolvedParams,
             'body_mode' => $payload['body_mode'] ?? null,
             'body' => $resolvedBody,
+            'auth' => $resolvedAuth,
         ]);
 
         $run = $this->recorder->record(
@@ -107,6 +116,7 @@ class RequestRunnerController extends Controller
                 'params' => $resolvedParams,
                 'body_mode' => $payload['body_mode'] ?? null,
                 'body' => $resolvedBody,
+                'auth' => $resolvedAuth,
             ],
             secrets: $secrets,
             result: $result,
@@ -249,6 +259,42 @@ class RequestRunnerController extends Controller
         }
 
         return $decoded;
+    }
+
+    /**
+     * Substitute `{{var}}` tokens through every string scalar in the auth
+     * dict so the executor sees concrete values. Non-string fields pass
+     * through untouched (`type` is the only required field; other keys
+     * may be absent depending on scheme).
+     *
+     * @param array<string, mixed>|null $auth
+     * @param array<string, array{value:string,is_secret:bool,source:string}> $vars
+     * @return array<string, mixed>|null
+     */
+    private function resolveAuth(?array $auth, array $vars): ?array
+    {
+        if ($auth === null) {
+            return null;
+        }
+        $out = $auth;
+        foreach ($auth as $key => $value) {
+            if (is_string($value)) {
+                $out[$key] = $this->substitutor->substitute($value, $vars);
+            }
+        }
+        /** @var array<string, mixed> $out */
+        return $out;
+    }
+
+    /**
+     * Lazy `OAuth2TokenCache` factory. We instantiate fresh on every
+     * `/runs` call rather than wiring through the container because the
+     * cache is purely file-backed; there's no shared in-memory state.
+     */
+    private function oauthCache(): OAuth2TokenCache
+    {
+        $path = storage_path('postman-clone/oauth-tokens.json');
+        return new OAuth2TokenCache($path);
     }
 
     /**

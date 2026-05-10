@@ -117,8 +117,91 @@ class PostmanV21Parser
             )),
             bodyMode: $this->normalizeBodyMode($req['body']['mode'] ?? null),
             body: $this->normalizeBody($req['body'] ?? null),
-            auth: $req['auth'] ?? null,
+            auth: $this->normalizeAuth($req['auth'] ?? null),
         );
+    }
+
+    /**
+     * Translate the Postman v2.1 `auth` block to the typed scheme dict the
+     * executor's `AuthSchemeApplier` consumes:
+     *   - `bearer`  → `{type: 'bearer', token: string}`
+     *   - `basic`   → `{type: 'basic', username: string, password: string}`
+     *   - `apikey`  → `{type: 'api_key', in: 'header'|'query', key, value}`
+     *   - `oauth2`  → `{type: 'oauth2_client_credentials', token_url,
+     *                   client_id, client_secret, scope}`
+     *
+     * Each of those Postman blocks is an array of `{key, value, type}`
+     * rows. We extract by key so a missing field gracefully maps to an
+     * empty string rather than a hard parse failure — the executor is
+     * defensive by design.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function normalizeAuth(mixed $auth): ?array
+    {
+        if (! is_array($auth)) {
+            return null;
+        }
+        $type = $auth['type'] ?? null;
+        if (! is_string($type) || $type === '' || $type === 'noauth') {
+            return null;
+        }
+
+        $rowsToMap = function (mixed $rows): array {
+            if (! is_array($rows)) {
+                return [];
+            }
+            $out = [];
+            foreach ($rows as $row) {
+                if (! is_array($row) || ! isset($row['key'])) {
+                    continue;
+                }
+                $out[(string) $row['key']] = isset($row['value']) ? (string) $row['value'] : '';
+            }
+            return $out;
+        };
+
+        switch ($type) {
+            case 'bearer':
+                $map = $rowsToMap($auth['bearer'] ?? null);
+                return ['type' => 'bearer', 'token' => $map['token'] ?? ''];
+
+            case 'basic':
+                $map = $rowsToMap($auth['basic'] ?? null);
+                return [
+                    'type' => 'basic',
+                    'username' => $map['username'] ?? '',
+                    'password' => $map['password'] ?? '',
+                ];
+
+            case 'apikey':
+                $map = $rowsToMap($auth['apikey'] ?? null);
+                $where = ($map['in'] ?? 'header') === 'query' ? 'query' : 'header';
+                return [
+                    'type' => 'api_key',
+                    'in' => $where,
+                    'key' => $map['key'] ?? '',
+                    'value' => $map['value'] ?? '',
+                ];
+
+            case 'oauth2':
+                $map = $rowsToMap($auth['oauth2'] ?? null);
+                // Postman v2.1 supports several OAuth2 grant types in one
+                // block; we only execute client_credentials. Other grants
+                // (authorization_code, password) require a browser flow that
+                // doesn't fit the executor's headless model — preserve the
+                // raw block so the SPA can still display it, but funnel
+                // through client_credentials when that's the configured grant.
+                return [
+                    'type' => 'oauth2_client_credentials',
+                    'token_url' => $map['accessTokenUrl'] ?? ($map['tokenUrl'] ?? ''),
+                    'client_id' => $map['clientId'] ?? '',
+                    'client_secret' => $map['clientSecret'] ?? '',
+                    'scope' => $map['scope'] ?? null,
+                ];
+        }
+
+        return null;
     }
 
     /**

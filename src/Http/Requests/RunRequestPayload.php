@@ -26,6 +26,24 @@ class RunRequestPayload extends FormRequest
             'params.*.disabled' => ['nullable', 'boolean'],
             'body_mode' => ['nullable', 'string', 'in:raw,urlencoded,form-data,binary'],
             'body' => ['nullable'],
+            // Auth scheme is a tagged union — only `type` is universally
+            // required. Per-scheme fields (token, username/password, key/value,
+            // token_url, etc.) are accepted as free-form strings; the
+            // applier and OAuth2 fetcher tolerate empty / missing fields
+            // gracefully (best-effort over hard validation, in keeping with
+            // the rest of the executor contract).
+            'auth' => ['nullable', 'array'],
+            'auth.type' => ['required_with:auth', 'string', 'in:none,bearer,basic,api_key,oauth2_client_credentials'],
+            'auth.token' => ['nullable', 'string'],
+            'auth.username' => ['nullable', 'string'],
+            'auth.password' => ['nullable', 'string'],
+            'auth.in' => ['nullable', 'string', 'in:header,query'],
+            'auth.key' => ['nullable', 'string'],
+            'auth.value' => ['nullable', 'string'],
+            'auth.token_url' => ['nullable', 'string'],
+            'auth.client_id' => ['nullable', 'string'],
+            'auth.client_secret' => ['nullable', 'string'],
+            'auth.scope' => ['nullable', 'string'],
             'environment_id' => ['nullable', 'string'],
             'collection_id' => ['nullable', 'string'],
             'request_id' => ['nullable', 'string'],

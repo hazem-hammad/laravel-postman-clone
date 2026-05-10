@@ -44,6 +44,7 @@ export function Workspace() {
         params: [],
         body_mode: tab.bodyMode,
         body: tab.body,
+        auth: tab.auth,
         environment_id: envId,
         collection_id: tab.collectionId,
         request_id: tab.requestId,

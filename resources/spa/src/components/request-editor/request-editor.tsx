@@ -57,7 +57,7 @@ export function RequestEditor({
           />
         )}
         {sub === 'body' && <BodyEditor tabId={tab.id} />}
-        {sub === 'auth' && <AuthEditor />}
+        {sub === 'auth' && <AuthEditor tabId={tab.id} />}
         {sub === 'comments' && <CommentsPane tabId={tab.id} />}
       </div>
     </section>

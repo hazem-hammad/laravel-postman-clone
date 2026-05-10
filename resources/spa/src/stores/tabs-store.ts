@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { KeyValue, RunResult } from '@/api/types';
+import type { AuthScheme, KeyValue, RunResult } from '@/api/types';
 import type { RequestSubTab } from '@/stores/ui-store';
 
 export type Tab = {
@@ -14,6 +14,12 @@ export type Tab = {
   params: KeyValue[];
   bodyMode: string | null;
   body: unknown;
+  // Auth scheme for this tab. Persisted via the regular tab store so a
+  // mid-session reload keeps the user's tagged-union form state. `null`
+  // (no auth tab edit yet) and `{ type: 'none' }` (user explicitly chose
+  // no auth) both render as the no-auth state but are kept distinct so
+  // we don't accidentally serialise unedited tabs as `type: 'none'`.
+  auth: AuthScheme | null;
   // Per-tab sub-tab state (Postman matches this — each tab remembers its
   // own active sub-tab independently). Defaults to 'body' on open.
   subTab: RequestSubTab;
@@ -22,7 +28,11 @@ export type Tab = {
   dirty: boolean;
 };
 
-type OpenInput = Omit<Tab, 'id' | 'subTab' | 'lastResult' | 'sending' | 'dirty'>;
+// `auth` is omitted here so the many existing call sites (collection
+// tree, history list, deep links, dogfood comments) don't have to thread
+// `auth: null` through. New tabs always start at the no-auth state; the
+// auth-editor is the only producer that flips it.
+type OpenInput = Omit<Tab, 'id' | 'subTab' | 'auth' | 'lastResult' | 'sending' | 'dirty'>;
 
 type State = {
   tabs: Tab[];
@@ -78,7 +88,7 @@ export const useTabsStore = create<State>()(
         set({
           tabs: [
             ...get().tabs,
-            { ...input, id, subTab: 'body', lastResult: null, sending: false, dirty: false },
+            { ...input, id, auth: null, subTab: 'body', lastResult: null, sending: false, dirty: false },
           ],
           activeId: id,
         });
@@ -154,7 +164,7 @@ export const useTabsStore = create<State>()(
     }),
     {
       name: 'postman-clone-tabs',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => localStorage),
       // Don't persist transient runtime state — only what's needed to
       // restore the workspace shape. lastResult is too big and sending
@@ -168,18 +178,23 @@ export const useTabsStore = create<State>()(
       }),
       // v0 → v1: tabs gained per-tab subTab. Default existing tabs to
       // 'body' so they don't crash on rehydrate with subTab=undefined.
+      // v1 → v2: tabs gained `auth`. Default existing tabs to null so the
+      // editor renders the no-auth state for any pre-existing tab.
       migrate: (persisted: unknown, version: number) => {
         if (
-          version < 1 &&
           persisted &&
           typeof persisted === 'object' &&
           Array.isArray((persisted as { tabs?: unknown }).tabs)
         ) {
           const p = persisted as { tabs: Array<Record<string, unknown>>; activeId: string | null };
-          return {
-            ...p,
-            tabs: p.tabs.map((t) => ({ ...t, subTab: t.subTab ?? 'body' })),
-          };
+          let tabs = p.tabs;
+          if (version < 1) {
+            tabs = tabs.map((t) => ({ ...t, subTab: t.subTab ?? 'body' }));
+          }
+          if (version < 2) {
+            tabs = tabs.map((t) => ({ ...t, auth: t.auth ?? null }));
+          }
+          return { ...p, tabs };
         }
         return persisted as State;
       },

@@ -47,6 +47,28 @@ export type FormDataRow = {
   disabled?: boolean;
 };
 
+/**
+ * Tagged union of auth schemes the executor knows how to apply. The
+ * SPA's auth-editor selects a `type` and the corresponding form fields
+ * become the rest of the object — no field carries over between schemes.
+ *
+ * `none` is its own variant rather than `AuthScheme | null` so the
+ * `<select>` options map cleanly onto `type` values without a
+ * "type=null" special case in render code.
+ */
+export type AuthScheme =
+  | { type: 'none' }
+  | { type: 'bearer'; token: string }
+  | { type: 'basic'; username: string; password: string }
+  | { type: 'api_key'; in: 'header' | 'query'; key: string; value: string }
+  | {
+      type: 'oauth2_client_credentials';
+      token_url: string;
+      client_id: string;
+      client_secret: string;
+      scope: string | null;
+    };
+
 export type RequestNode = {
   type: 'request';
   id: string;
@@ -57,7 +79,7 @@ export type RequestNode = {
   params: KeyValue[];
   body_mode: string | null;
   body: unknown;
-  auth: Record<string, unknown> | null;
+  auth: AuthScheme | null;
 };
 
 export type FolderNode = {

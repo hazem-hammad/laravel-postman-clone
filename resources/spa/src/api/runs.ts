@@ -1,5 +1,5 @@
 import { ApiError, request } from './client';
-import type { FormDataRow, KeyValue, PreviewResult, RunResult } from './types';
+import type { AuthScheme, FormDataRow, KeyValue, PreviewResult, RunResult } from './types';
 import { getApiBase } from '@/lib/runtime';
 
 export type RunInput = {
@@ -9,6 +9,7 @@ export type RunInput = {
   params: KeyValue[];
   body_mode: string | null;
   body: unknown;
+  auth: AuthScheme | null;
   environment_id: string | null;
   collection_id: string | null;
   request_id: string | null;
