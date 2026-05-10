@@ -4,6 +4,7 @@ namespace HazemHammad\PostmanClone\Http\Controllers;
 
 use GuzzleHttp\Client;
 use HazemHammad\PostmanClone\Exceptions\UnresolvedVariableException;
+use HazemHammad\PostmanClone\Http\Requests\PreviewRequestPayload;
 use HazemHammad\PostmanClone\Http\Requests\RunRequestPayload;
 use HazemHammad\PostmanClone\Services\Environments\EnvironmentResolver;
 use HazemHammad\PostmanClone\Services\Execution\RequestExecutor;
@@ -11,7 +12,6 @@ use HazemHammad\PostmanClone\Services\Execution\VariableSubstitutor;
 use HazemHammad\PostmanClone\Services\History\HistoryRecorder;
 use HazemHammad\PostmanClone\Support\SecretMasker;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 
 class RequestRunnerController extends Controller
@@ -81,19 +81,95 @@ class RequestRunnerController extends Controller
         ]);
     }
 
-    public function preview(Request $request): JsonResponse
+    public function preview(PreviewRequestPayload $request): JsonResponse
     {
-        $url = (string) $request->input('url', '');
-        $envId = $request->input('environment_id');
+        /** @var array{url: string, environment_id?: string|null, headers?: array<int, array{key: string, value?: string|null}>|null, params?: array<int, array{key: string, value?: string|null}>|null, body?: mixed} $payload */
+        $payload = $request->validated();
+        $envId = $payload['environment_id'] ?? null;
         $vars = $this->resolver->resolve($envId);
         $secrets = $envId !== null ? $this->resolver->secrets($envId) : [];
+        /** @var array<int, string> $unresolved */
+        $unresolved = [];
 
-        try {
-            $resolved = $this->substitutor->substitute($url, $vars);
-        } catch (UnresolvedVariableException $e) {
-            return response()->json(['url' => $url, 'missing' => $e->missing]);
-        }
+        $resolveOrCollect = function (string $value) use ($vars, &$unresolved): string {
+            try {
+                $out = $this->substitutor->substitute($value, $vars);
+            } catch (UnresolvedVariableException $e) {
+                foreach ($e->missing as $name) {
+                    if (! in_array($name, $unresolved, true)) {
+                        $unresolved[] = $name;
+                    }
+                }
+                return $value;
+            }
+            // Catch leftover `{{name}}` tokens after a cycle bailout — these
+            // resolved to themselves so the substitutor returns without
+            // throwing, but they are still unresolved from the caller's view.
+            if (preg_match_all('/\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}/', $out, $m)) {
+                foreach ($m[1] as $name) {
+                    if (! in_array($name, $unresolved, true)) {
+                        $unresolved[] = $name;
+                    }
+                }
+            }
+            return $out;
+        };
 
-        return response()->json(['url' => SecretMasker::mask($resolved, $secrets)]);
+        $resolvedUrl = $resolveOrCollect($payload['url']);
+        $resolvedHeaders = $this->resolveKeyValueArray($payload['headers'] ?? [], $resolveOrCollect);
+        $resolvedParams = $this->resolveKeyValueArray($payload['params'] ?? [], $resolveOrCollect);
+        $body = $payload['body'] ?? null;
+        $resolvedBody = is_string($body) ? $resolveOrCollect($body) : $body;
+
+        return response()->json([
+            // legacy field — keeps existing callers green
+            'url' => SecretMasker::mask($resolvedUrl, $secrets),
+            // new structured fields
+            'resolved_url' => SecretMasker::mask($resolvedUrl, $secrets),
+            'masked_headers' => $this->maskKeyValueArray($resolvedHeaders, $secrets),
+            'masked_params' => $this->maskKeyValueArray($resolvedParams, $secrets),
+            'masked_body' => is_string($resolvedBody) ? SecretMasker::mask($resolvedBody, $secrets) : $resolvedBody,
+            'unresolved_keys' => $unresolved,
+        ]);
+    }
+
+    /**
+     * @param array<int, array{key: string, value?: string|null}> $rows
+     * @param callable(string): string $resolve
+     * @return array<int, array{key: string, value: string|null}>
+     */
+    private function resolveKeyValueArray(array $rows, callable $resolve): array
+    {
+        return array_map(
+            /**
+             * @param array{key: string, value?: string|null} $r
+             * @return array{key: string, value: string|null}
+             */
+            fn(array $r): array => [
+                'key' => $resolve($r['key']),
+                'value' => isset($r['value']) ? $resolve((string) $r['value']) : null,
+            ],
+            $rows,
+        );
+    }
+
+    /**
+     * @param array<int, array{key: string, value: string|null}> $rows
+     * @param array<int, string> $secrets
+     * @return array<int, array{key: string, value: string|null}>
+     */
+    private function maskKeyValueArray(array $rows, array $secrets): array
+    {
+        return array_map(
+            /**
+             * @param array{key: string, value: string|null} $r
+             * @return array{key: string, value: string|null}
+             */
+            fn(array $r): array => [
+                'key' => $r['key'],
+                'value' => $r['value'] !== null ? SecretMasker::mask($r['value'], $secrets) : null,
+            ],
+            $rows,
+        );
     }
 }

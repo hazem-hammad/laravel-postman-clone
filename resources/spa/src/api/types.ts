@@ -107,6 +107,15 @@ export type RunRecordFull = RunRecordSummary & {
   error_message: string | null;
 };
 
+export type PreviewResult = {
+  url: string;
+  resolved_url: string;
+  masked_headers: KeyValue[];
+  masked_params: KeyValue[];
+  masked_body: unknown;
+  unresolved_keys: string[];
+};
+
 export type Paginated<T> = {
   data: T[];
   meta: {
