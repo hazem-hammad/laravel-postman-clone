@@ -1,11 +1,36 @@
 {
+  "_monaco-!~{002}~.js": {
+    "file": "assets/monaco-D5mzw3Qj.css",
+    "src": "_monaco-!~{002}~.js"
+  },
+  "_monaco-C92q5_zn.js": {
+    "file": "assets/monaco-C92q5_zn.js",
+    "name": "monaco",
+    "isDynamicEntry": true,
+    "css": [
+      "assets/monaco-D5mzw3Qj.css"
+    ],
+    "assets": [
+      "assets/codicon-ngg6Pgfi.ttf"
+    ]
+  },
+  "node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.ttf": {
+    "file": "assets/codicon-ngg6Pgfi.ttf",
+    "src": "node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.ttf"
+  },
   "src/main.tsx": {
-    "file": "assets/main-BcAvjuWJ.js",
+    "file": "assets/main-C9aAuAie.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
+    "imports": [
+      "_monaco-C92q5_zn.js"
+    ],
+    "dynamicImports": [
+      "_monaco-C92q5_zn.js"
+    ],
     "css": [
-      "assets/main-GVMvlPTP.css"
+      "assets/main-D0l1Q1Iz.css"
     ]
   }
 }

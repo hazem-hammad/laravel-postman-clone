@@ -2,6 +2,20 @@ import { useMemo } from 'react';
 import type { RunResult } from '@/api/types';
 import { useUiStore, type ResponseBodyFormat } from '@/stores/ui-store';
 import { highlightJson } from '@/lib/highlight-json';
+import { MonacoArea } from '@/components/monaco-area';
+
+/**
+ * Map a Content-Type header to a Monaco language id. Anything we don't
+ * recognise falls back to plaintext, which still gets find/replace,
+ * folding, and copy with selection — just no syntax colouring.
+ */
+function detectFromContentType(contentType: string): 'json' | 'xml' | 'plaintext' {
+  if (!contentType) return 'plaintext';
+  const ct = contentType.toLowerCase();
+  if (ct.includes('json')) return 'json';
+  if (ct.includes('xml') || ct.includes('html')) return 'xml';
+  return 'plaintext';
+}
 
 const FORMATS: { id: ResponseBodyFormat; label: string }[] = [
   { id: 'pretty', label: 'Pretty' },
@@ -50,24 +64,28 @@ export function ResponseBodyView({ result }: { result: RunResult | null }) {
   const isHtml = contentType.includes('text/html');
   const isImage = contentType.startsWith('image/');
 
+  const language = detectFromContentType(contentType);
+
   return (
     <div className="flex-1 flex flex-col min-h-0 min-w-0" style={{ background: 'var(--pc-code-bg)' }}>
       <FormatToolbar value={fmt} onChange={setFmt} contentType={contentType} />
       {fmt === 'pretty' && (
-        <pre
-          className="flex-1 min-w-0 overflow-auto p-3 text-xs font-mono whitespace-pre"
-          style={{ color: 'var(--pc-code-text)' }}
-        >
-          {highlightJson(pretty)}
-        </pre>
+        <MonacoArea
+          value={pretty}
+          onChange={() => {}}
+          language={language}
+          readOnly
+          className="flex-1 min-w-0"
+        />
       )}
       {fmt === 'raw' && (
-        <pre
-          className="flex-1 min-w-0 overflow-auto p-3 text-xs font-mono whitespace-pre-wrap break-all"
-          style={{ color: 'var(--pc-code-text)' }}
-        >
-          {body}
-        </pre>
+        <MonacoArea
+          value={body}
+          onChange={() => {}}
+          language="plaintext"
+          readOnly
+          className="flex-1 min-w-0"
+        />
       )}
       {fmt === 'preview' && (
         <PreviewBody body={body} contentType={contentType} isHtml={isHtml} isImage={isImage} pretty={pretty} />
