@@ -1,7 +1,35 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useEnvironmentsStore } from '@/stores/environments-store';
 
 const VAR_RE = /\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}/g;
+
+/**
+ * Resolved → green, secret → blue, unresolved → red. Single source of truth
+ * for the variable palette so the body editor, the JSON renderer, and the
+ * hover popover all stay in lockstep.
+ *
+ * `background: false` opts out of the chip background — the popover lists
+ * variables as text-only colored entries and would look noisy with chips.
+ */
+export function variableTokenStyle(
+  token: { resolved: boolean; isSecret: boolean },
+  opts?: { background?: boolean },
+): CSSProperties {
+  const withBg = opts?.background !== false;
+  if (!token.resolved) {
+    return withBg
+      ? { color: 'var(--pc-var-missing-fg)', background: 'var(--pc-var-missing-bg)' }
+      : { color: 'var(--pc-var-missing-fg)' };
+  }
+  if (token.isSecret) {
+    return withBg
+      ? { color: 'var(--pc-var-secret-fg)', background: 'var(--pc-var-secret-bg)' }
+      : { color: 'var(--pc-var-secret-fg)' };
+  }
+  return withBg
+    ? { color: 'var(--pc-var-resolved-fg)', background: 'var(--pc-var-resolved-bg)' }
+    : { color: 'var(--pc-var-resolved-fg)' };
+}
 
 export type VarToken =
   | { type: 'text'; text: string }
@@ -65,13 +93,8 @@ export function renderTokens(tokens: VarToken[]): ReactNode {
     if (t.type === 'text') {
       return <span key={i} className="text-fg">{t.text}</span>;
     }
-    const styleVar = !t.resolved
-      ? { color: 'var(--pc-var-missing-fg)', background: 'var(--pc-var-missing-bg)' }
-      : t.isSecret
-        ? { color: 'var(--pc-var-secret-fg)', background: 'var(--pc-var-secret-bg)' }
-        : { color: 'var(--pc-var-resolved-fg)', background: 'var(--pc-var-resolved-bg)' };
     return (
-      <span key={i} className="rounded px-0.5" style={styleVar}>
+      <span key={i} className="rounded px-0.5" style={variableTokenStyle(t)}>
         {t.text}
       </span>
     );

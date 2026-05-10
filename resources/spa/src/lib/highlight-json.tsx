@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { tokenizeWithVariables, type VarMap } from './highlight-variables';
+import { tokenizeWithVariables, variableTokenStyle, type VarMap } from './highlight-variables';
 
 type TokenType =
   | 'key'
@@ -21,6 +21,25 @@ const STYLE: Record<TokenType, { color?: string } | undefined> = {
 };
 
 /**
+ * Single source of truth for the JSON tokenizer. Both `highlightJson` and
+ * `highlightJsonWithVariables` consume this — keeping them in lockstep so
+ * token boundaries match exactly across the response viewer and the body
+ * editor.
+ *
+ * Capture groups:
+ *   1: object key (a string immediately followed by `:`) — matched by 1+2
+ *   2: the trailing `:` (always present when group 1 matches)
+ *   3: standalone string value
+ *   4: number
+ *   5: literal (true/false/null)
+ *   6: structural punct ({ } [ ] , :)
+ *   7: whitespace
+ *   8: anything else (single char fallback)
+ */
+const JSON_TOKEN_RE =
+  /("(?:\\.|[^"\\])*")(\s*:)|("(?:\\.|[^"\\])*")|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b|([\{\}\[\],:])|(\s+)|([\s\S])/g;
+
+/**
  * Minimal JSON syntax highlighter — single-pass regex over a pre-formatted
  * JSON string. Returns React fragments rather than HTML to avoid
  * dangerouslySetInnerHTML.
@@ -32,22 +51,10 @@ const STYLE: Record<TokenType, { color?: string } | undefined> = {
 export function highlightJson(input: string): ReactNode {
   if (input === '') return null;
 
-  // Capture groups:
-  //   1: object key (a string immediately followed by `:`) — matched by 1+2
-  //   2: the trailing `:` (always present when group 1 matches)
-  //   3: standalone string value
-  //   4: number
-  //   5: literal (true/false/null)
-  //   6: structural punct ({ } [ ] , :)
-  //   7: whitespace
-  //   8: anything else (single char fallback)
-  const re =
-    /("(?:\\.|[^"\\])*")(\s*:)|("(?:\\.|[^"\\])*")|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b|([\{\}\[\],:])|(\s+)|([\s\S])/g;
-
+  const re = new RegExp(JSON_TOKEN_RE.source, JSON_TOKEN_RE.flags);
   const out: ReactNode[] = [];
   let i = 0;
   let match: RegExpExecArray | null;
-  re.lastIndex = 0;
   while ((match = re.exec(input)) !== null) {
     if (match[1] !== undefined && match[2] !== undefined) {
       out.push(<span key={i++} style={STYLE.key}>{match[1]}</span>);
@@ -87,13 +94,8 @@ function renderStringInnerWithVars(inner: string, vars: VarMap, baseKey: number)
         </span>
       );
     }
-    const styleVar = !t.resolved
-      ? { color: 'var(--pc-var-missing-fg)', background: 'var(--pc-var-missing-bg)' }
-      : t.isSecret
-        ? { color: 'var(--pc-var-secret-fg)', background: 'var(--pc-var-secret-bg)' }
-        : { color: 'var(--pc-var-resolved-fg)', background: 'var(--pc-var-resolved-bg)' };
     return (
-      <span key={`${baseKey}.${idx}`} className="rounded px-0.5" style={styleVar}>
+      <span key={`${baseKey}.${idx}`} className="rounded px-0.5" style={variableTokenStyle(t)}>
         {t.text}
       </span>
     );
@@ -147,14 +149,11 @@ function emitStringWithVars(
 export function highlightJsonWithVariables(input: string, vars: VarMap): ReactNode {
   if (input === '') return null;
 
-  // Same regex shape as `highlightJson` so token boundaries match exactly.
-  const re =
-    /("(?:\\.|[^"\\])*")(\s*:)|("(?:\\.|[^"\\])*")|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b|([\{\}\[\],:])|(\s+)|([\s\S])/g;
-
+  // Reuse the shared JSON_TOKEN_RE source so token boundaries match `highlightJson` exactly.
+  const re = new RegExp(JSON_TOKEN_RE.source, JSON_TOKEN_RE.flags);
   const out: ReactNode[] = [];
   let i = 0;
   let match: RegExpExecArray | null;
-  re.lastIndex = 0;
   while ((match = re.exec(input)) !== null) {
     if (match[1] !== undefined && match[2] !== undefined) {
       // Object key: split inner for var coloring, but keep KEY palette outside.
@@ -177,13 +176,8 @@ export function highlightJsonWithVariables(input: string, vars: VarMap): ReactNo
             </span>,
           );
         } else {
-          const styleVar = !t.resolved
-            ? { color: 'var(--pc-var-missing-fg)', background: 'var(--pc-var-missing-bg)' }
-            : t.isSecret
-              ? { color: 'var(--pc-var-secret-fg)', background: 'var(--pc-var-secret-bg)' }
-              : { color: 'var(--pc-var-resolved-fg)', background: 'var(--pc-var-resolved-bg)' };
           out.push(
-            <span key={i++} className="rounded px-0.5" style={styleVar}>
+            <span key={i++} className="rounded px-0.5" style={variableTokenStyle(t)}>
               {t.text}
             </span>,
           );

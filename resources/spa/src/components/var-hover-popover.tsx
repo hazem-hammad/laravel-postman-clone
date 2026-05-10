@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { listVarsInInput } from '@/lib/highlight-variables';
+import { variableTokenStyle, type listVarsInInput } from '@/lib/highlight-variables';
 
 /**
  * Wrapper-level hover popover that lists every `{{var}}` occurring in a
@@ -66,17 +66,11 @@ export function VarHoverPopover({
               <code className="font-mono text-fg">{`{{${v.name}}}`}</code>
               <span className="text-fg-subtle">→</span>
               {v.resolved ? (
-                <span
-                  style={{
-                    color: v.isSecret
-                      ? 'var(--pc-var-secret-fg)'
-                      : 'var(--pc-var-resolved-fg)',
-                  }}
-                >
+                <span style={variableTokenStyle(v, { background: false })}>
                   {v.isSecret ? '••••••' : v.value || <span className="italic text-fg-subtle">(empty)</span>}
                 </span>
               ) : (
-                <span style={{ color: 'var(--pc-var-missing-fg)' }}>unresolved</span>
+                <span style={variableTokenStyle(v, { background: false })}>unresolved</span>
               )}
             </li>
           );
