@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTabsStore } from '@/stores/tabs-store';
+import { useUiStore } from '@/stores/ui-store';
 import { JsonCodeArea } from '@/components/json-code-area';
 import { MonacoArea } from '@/components/monaco-area';
 import { config } from '@/lib/config';
@@ -33,6 +34,32 @@ function getLineCol(text: string, position: number): { line: number; col: number
     }
   }
   return { line, col: position - lastNewline };
+}
+
+/**
+ * Recursively sort object keys alphabetically. Arrays preserve their order
+ * (sorting array elements would change semantics — e.g. a list of pipeline
+ * steps), but their items are descended into so nested object keys still
+ * get sorted. Returns a new value tree; the input is not mutated.
+ */
+function sortKeysDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((v) => sortKeysDeep(v)) as unknown as T;
+  }
+  if (value && typeof value === 'object') {
+    return Object.keys(value as object)
+      .sort()
+      .reduce(
+        (acc, k) => {
+          (acc as Record<string, unknown>)[k] = sortKeysDeep(
+            (value as Record<string, unknown>)[k],
+          );
+          return acc;
+        },
+        {} as Record<string, unknown>,
+      ) as unknown as T;
+  }
+  return value;
 }
 
 type ValidateResult =
@@ -99,6 +126,8 @@ function emptyBodyFor(mode: ModeValue): unknown {
 export function BodyEditor({ tabId }: { tabId: string }) {
   const tab = useTabsStore((s) => s.tabs.find((t) => t.id === tabId));
   const update = useTabsStore((s) => s.updateTab);
+  const sortKeys = useUiStore((s) => s.editorSortKeys);
+  const setSortKeys = useUiStore((s) => s.setEditorSortKeys);
 
   if (!tab) return null;
 
@@ -125,7 +154,9 @@ export function BodyEditor({ tabId }: { tabId: string }) {
 
   const formatJson = () => {
     try {
-      const formatted = JSON.stringify(JSON.parse(bodyText), null, 2);
+      const parsed = JSON.parse(bodyText);
+      const tree = sortKeys ? sortKeysDeep(parsed) : parsed;
+      const formatted = JSON.stringify(tree, null, 2);
       update(tabId, { body: formatted });
     } catch {
       // not valid JSON; leave body unchanged
@@ -204,6 +235,22 @@ export function BodyEditor({ tabId }: { tabId: string }) {
               title="Minify JSON"
             >
               Minify
+            </button>
+            <button
+              onClick={() => setSortKeys(!sortKeys)}
+              aria-pressed={sortKeys}
+              className={`text-[11px] px-2 py-1 rounded-md border ${
+                sortKeys
+                  ? 'border-line bg-surface-2 text-fg'
+                  : 'border-line-subtle bg-transparent text-fg-muted hover:bg-surface-2'
+              }`}
+              title={
+                sortKeys
+                  ? 'Sort Keys is on — Format will alphabetise object keys'
+                  : 'Sort Keys is off — Format preserves original key order'
+              }
+            >
+              Sort Keys
             </button>
           </div>
         ) : null}

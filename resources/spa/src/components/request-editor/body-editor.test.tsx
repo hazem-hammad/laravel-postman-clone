@@ -19,6 +19,7 @@ vi.mock('@monaco-editor/react', () => ({
 import { BodyEditor } from './body-editor';
 import { useTabsStore } from '@/stores/tabs-store';
 import { useEnvironmentsStore } from '@/stores/environments-store';
+import { useUiStore } from '@/stores/ui-store';
 
 function seedTab(patch: Record<string, unknown> = {}) {
   useTabsStore.setState({
@@ -59,6 +60,8 @@ beforeEach(() => {
     ],
     activeId: 'test',
   });
+  // Sort Keys is persisted, so reset between tests so order matters.
+  useUiStore.setState({ editorSortKeys: false });
   seedTab();
 });
 
@@ -182,6 +185,39 @@ describe('BodyEditor Minify button', () => {
     fireEvent.click(screen.getByRole('button', { name: /^format$/i }));
     expect(useTabsStore.getState().tabs[0].body).toBe(
       JSON.stringify(JSON.parse('{ "x":   1 }'), null, 2),
+    );
+  });
+});
+
+describe('BodyEditor Sort Keys toggle', () => {
+  it('Format with Sort Keys on alphabetises object keys recursively', () => {
+    seedTab({ bodyMode: 'raw', body: '{"b":1,"a":{"d":4,"c":3}}' });
+    render(<BodyEditor tabId="t1" />);
+
+    // Toggle Sort Keys on, then Format.
+    fireEvent.click(screen.getByRole('button', { name: /sort keys/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^format$/i }));
+
+    const out = useTabsStore.getState().tabs[0].body as string;
+    // Outer keys are alphabetised: 'a' first.
+    expect(out.startsWith('{\n  "a"')).toBe(true);
+    // Nested keys also sorted: 'c' appears before 'd'.
+    expect(out.indexOf('"c"')).toBeLessThan(out.indexOf('"d"'));
+  });
+
+  it('Sort Keys is persisted across renders via the UI store', () => {
+    seedTab({ bodyMode: 'raw', body: '{"a":1}' });
+    const { unmount } = render(<BodyEditor tabId="t1" />);
+
+    fireEvent.click(screen.getByRole('button', { name: /sort keys/i }));
+    expect(useUiStore.getState().editorSortKeys).toBe(true);
+
+    unmount();
+    render(<BodyEditor tabId="t1" />);
+    // After remount the toggle reflects the persisted value.
+    expect(screen.getByRole('button', { name: /sort keys/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
   });
 });

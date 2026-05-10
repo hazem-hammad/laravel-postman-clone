@@ -20,6 +20,12 @@ type State = {
   envPanelFocusVariable: string | null;
   expandedTreeNodes: string[]; // collection ids and folder ids that are expanded
   workspaceLayout: WorkspaceLayout;
+  /**
+   * When true, the body editor's Format button alphabetises object keys
+   * (recursively) before pretty-printing. Persisted because it's a per-user
+   * preference that should survive reloads, not a per-tab setting.
+   */
+  editorSortKeys: boolean;
 
   toggleSidebar: () => void;
   setRequestSubTab: (t: RequestSubTab) => void;
@@ -31,6 +37,7 @@ type State = {
   isExpanded: (id: string) => boolean;
   setExpanded: (id: string, expanded: boolean) => void;
   setWorkspaceLayout: (l: WorkspaceLayout) => void;
+  setEditorSortKeys: (v: boolean) => void;
 };
 
 export const useUiStore = create<State>()(
@@ -44,6 +51,7 @@ export const useUiStore = create<State>()(
       envPanelFocusVariable: null,
       expandedTreeNodes: [],
       workspaceLayout: 'vertical',
+      editorSortKeys: false,
 
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setRequestSubTab: (t) => set({ requestSubTab: t }),
@@ -53,6 +61,7 @@ export const useUiStore = create<State>()(
       openEnvPanelForVariable: (name) =>
         set({ envPanelOpen: true, envPanelFocusVariable: name }),
       setWorkspaceLayout: (l) => set({ workspaceLayout: l }),
+      setEditorSortKeys: (v) => set({ editorSortKeys: v }),
 
       isExpanded: (id) => get().expandedTreeNodes.includes(id),
       setExpanded: (id, expanded) =>
