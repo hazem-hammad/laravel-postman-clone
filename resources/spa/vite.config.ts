@@ -14,6 +14,14 @@ export default defineConfig({
     manifest: 'manifest.json',
     rollupOptions: {
       input: path.resolve(__dirname, 'src/main.tsx'),
+      output: {
+        // Split Monaco out of the initial bundle. The editor lazy-loads
+        // via React.lazy, so this chunk is fetched on-demand the first
+        // time MonacoArea mounts (raw body editor or response viewer).
+        manualChunks: {
+          monaco: ['monaco-editor', '@monaco-editor/react'],
+        },
+      },
     },
   },
   server: {
