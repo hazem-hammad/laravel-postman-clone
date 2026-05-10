@@ -17,14 +17,17 @@
             </div>
         @endif
     </div>
-    <script>
-        window.__POSTMAN_CLONE__ = @json([
+    @php
+        $bootstrap = [
             'theme' => $theme,
             'route_prefix' => $route_prefix,
             'config' => [
                 'editor' => $editor_config ?? ['experimental_legacy_textarea' => false],
             ],
-        ]);
+        ];
+    @endphp
+    <script>
+        window.__POSTMAN_CLONE__ = {!! json_encode($bootstrap, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!};
     </script>
     @if($manifest['js'])
         <script type="module" src="/{{ $route_prefix }}/dist/{{ $manifest['js'] }}"></script>
