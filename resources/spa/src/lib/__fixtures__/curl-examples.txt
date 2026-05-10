@@ -1,0 +1,42 @@
+# Lines starting with # are comments. Blank lines ignored.
+# Each non-comment line: a real curl command. The fixture-driven test
+# only asserts that parseCurl returns a non-empty url and zero warnings
+# (or expected warnings) — full structural assertions live as standalone
+# tests in parse-curl.test.ts. The point of this file is breadth: prove
+# we don't crash on a wide range of real-world DevTools "Copy as cURL"
+# outputs and shell-history one-liners.
+#
+# 30+ examples covering every supported flag and tokenizer edge case.
+
+curl https://api.example.com/users
+curl -X GET https://api.example.com/users
+curl --request POST https://api.example.com/users
+curl -X PUT https://api.example.com/users/1
+curl -X PATCH https://api.example.com/users/1
+curl -X DELETE https://api.example.com/users/1
+curl -H "Accept: application/json" https://api.example.com/x
+curl -H "Authorization: Bearer abc123" https://api.example.com/x
+curl --header "X-Trace-Id: 00-aaaa-bbbb-01" https://api.example.com/x
+curl -H "User-Agent: MyApp/1.0 (built; via curl)" https://api.example.com/x
+curl -H "X-Foo: bar" -H "X-Baz: qux" https://api.example.com/x
+curl -X POST -d '{"name":"Ada"}' https://api.example.com/x
+curl -X POST --data '{"id":1}' https://api.example.com/x
+curl -X POST --data-raw '{"raw":"yes"}' https://api.example.com/x
+curl --data-urlencode "key=hello world" https://api.example.com/x
+curl --data-urlencode "name=Ada Lovelace" --data-urlencode "lang=en-US" https://api.example.com/x
+curl --data-binary @/tmp/upload.bin https://api.example.com/upload
+curl -F "title=hello" https://api.example.com/x
+curl --form "title=hello" https://api.example.com/x
+curl -F "avatar=@/tmp/me.png" https://api.example.com/x
+curl -F "title=hi" -F "avatar=@/tmp/me.png" https://api.example.com/x
+curl -u alice:s3cret https://api.example.com/private
+curl --user alice:p@ss:w/ord https://api.example.com/private
+curl -k https://self-signed.example.com/
+curl -L https://redirector.example.com/x
+curl -v https://api.example.com/x
+curl https://api.example.com/search?q=hello&page=2
+curl https://api.example.com/search?tag=a&tag=b
+curl -X POST -H "Content-Type: application/json" -d "{\"with\":\"quotes\"}" https://api.example.com/x
+curl 'https://api.example.com/path with space/x'
+curl -H 'X-Multi: a b c   d' https://api.example.com/x
+curl -X POST -H "Authorization: Bearer x" -d '{"a":1}' https://api.example.com/x
