@@ -286,6 +286,39 @@ parser (single dependency, fuzz-tested via Pest) — not regex.
 
 ---
 
+### v0.2 follow-ups (filed during implementation)
+
+Small items surfaced by reviewers during v0.2 execution. Each is bounded
+and `good-first-issue`-friendly. Land in v0.2.x patches or fold into the
+v0.2.0 release if a contributor picks them up before tag.
+
+- **v0.2.f1 — Monaco `{{var}}` token provider.** Closes the documented
+  body-editor variable-highlighting regression introduced when `JsonCodeArea`
+  was replaced by Monaco in v0.2.2. Register a Monaco tokens provider keyed
+  to `useActiveVariables()` that emits the same green/blue/red token states
+  the URL bar / params / headers already render. Audience: dev. Size: M.
+- **v0.2.f2 — Monaco theme bound to `--pc-*` tokens.** Today Monaco is
+  hard-coded to `vs-dark`; light-mode users see a dark editor inside a light
+  app. Define `pc-light` and `pc-dark` themes via `monaco.editor.defineTheme`
+  driven by the existing `default_mode` config. Audience: both. Size: S.
+  `good-first-issue`.
+- **v0.2.f3 — Playwright snapshot + unmount-disposal Vitest for Monaco.**
+  Tests today mock `@monaco-editor/react` (happy-dom can't mount it). Add a
+  Playwright snapshot of a tab with a JSON body and a Vitest test asserting
+  Monaco is disposed on tab close. Audience: dev. Size: S.
+- **v0.2.f4 — Configurable OAuth2 token cache path.** Replace the hard-coded
+  `storage_path('postman-clone/oauth-tokens.json')` in
+  `RequestRunnerController::oauthCache()` with
+  `config('postman-clone.oauth_token_cache_path', ...)` — matches how every
+  other path in the package is config-driven. Audience: dev. Size: S.
+  `good-first-issue`.
+- **v0.2.f5 — Pad curl fixture sweep to 50.** v0.2.8 shipped 32 fixtures vs.
+  the planned 50. Add `-G --data-urlencode`, Windows `^` continuation,
+  `--url` long form, repeated `-H`, IPv6 hosts, query+anchor, quote-mixing.
+  Audience: dev. Size: S. `good-first-issue`.
+
+---
+
 ## v0.3 — Assertions & Schema
 
 **Target:** 2026-09
