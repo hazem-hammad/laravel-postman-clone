@@ -19,7 +19,7 @@
     "src": "node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.ttf"
   },
   "src/main.tsx": {
-    "file": "assets/main-boymhfw3.js",
+    "file": "assets/main-Cp-oyJFB.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
@@ -30,7 +30,7 @@
       "_monaco-C92q5_zn.js"
     ],
     "css": [
-      "assets/main-CJoFzKYi.css"
+      "assets/main-BO6Pwqsj.css"
     ]
   }
 }

@@ -89,6 +89,37 @@ describe('RunDetailView', () => {
     await waitFor(() => expect(getByTestId('run-detail-url').textContent).toBe('https://api.example.com/login'));
   });
 
+  it('Export bundle triggers a download via exportRunBundle', async () => {
+    const blob = new Blob(['{"bundle_version":1}'], { type: 'application/json' });
+    const spy = vi
+      .spyOn(historyApi, 'exportRunBundle')
+      .mockResolvedValue({ blob, filename: 'run-42-bundle.json' });
+
+    // Stub the bits of the DOM `<a download>` plumbing the click handler
+    // touches — JSDOM doesn't navigate, but we still need URL.createObjectURL
+    // to exist and the anchor click to register so the assertions below run.
+    const createObjectURL = vi.fn().mockReturnValue('blob:fake');
+    const revokeObjectURL = vi.fn();
+    Object.assign(globalThis.URL, { createObjectURL, revokeObjectURL });
+
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    const { getByTestId } = render(
+      <MemoryRouter initialEntries={['/runs/42']}>
+        <Routes>
+          <Route path="/runs/:id" element={<RunDetailView initial={payload} />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(getByTestId('run-detail-export-bundle'));
+
+    await waitFor(() => expect(spy).toHaveBeenCalledWith(42));
+    await waitFor(() => expect(clickSpy).toHaveBeenCalled());
+    expect(createObjectURL).toHaveBeenCalledWith(blob);
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:fake');
+  });
+
   it('Replay opens a new editable tab in the tabs store', () => {
     const { getByTestId } = render(
       <MemoryRouter initialEntries={['/runs/42']}>

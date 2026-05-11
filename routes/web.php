@@ -12,6 +12,7 @@ use HazemHammad\PostmanClone\Http\Controllers\HistoryController;
 use HazemHammad\PostmanClone\Http\Controllers\IssuesController;
 use HazemHammad\PostmanClone\Http\Controllers\MeController;
 use HazemHammad\PostmanClone\Http\Controllers\RequestRunnerController;
+use HazemHammad\PostmanClone\Http\Controllers\RunBundleController;
 use HazemHammad\PostmanClone\Http\Controllers\RunPermalinkController;
 use HazemHammad\PostmanClone\Http\Controllers\RunSessionController;
 use HazemHammad\PostmanClone\Http\Controllers\SnippetController;
@@ -78,6 +79,7 @@ Route::group([
         Route::get('/history', [HistoryController::class, 'index']);
         Route::get('/runs/{id}', [HistoryController::class, 'show'])->whereNumber('id');
         Route::get('/runs/{id}/detail', [RunPermalinkController::class, 'show'])->whereNumber('id');
+        Route::post('/runs/{id}/bundle/export', [RunBundleController::class, 'export'])->whereNumber('id');
         Route::delete('/runs/{id}', [HistoryController::class, 'destroy'])->whereNumber('id');
 
         Route::get('/issues', [IssuesController::class, 'index']);

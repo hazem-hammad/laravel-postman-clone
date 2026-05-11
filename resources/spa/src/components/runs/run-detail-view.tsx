@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { showRunDetail } from '@/api/history';
+import { exportRunBundle, showRunDetail } from '@/api/history';
 import { useTabsStore } from '@/stores/tabs-store';
 import { AssertionsPanel } from '@/components/response-viewer/assertions-panel';
 import { methodTextClass } from '@/lib/method-style';
@@ -22,6 +22,8 @@ export function RunDetailView({ initial }: { initial?: RunDetailPayload } = {}) 
   const navigate = useNavigate();
   const [data, setData] = useState<RunDetailPayload | null>(initial ?? null);
   const [error, setError] = useState<string | null>(null);
+  const [bundleError, setBundleError] = useState<string | null>(null);
+  const [bundleBusy, setBundleBusy] = useState(false);
   const openRequestTab = useTabsStore((s) => s.openRequestTab);
 
   useEffect(() => {
@@ -57,6 +59,29 @@ export function RunDetailView({ initial }: { initial?: RunDetailPayload } = {}) 
   }
 
   const { run, session, collection_name, request_name } = data;
+
+  const onExportBundle = async () => {
+    if (!run.id || bundleBusy) return;
+    setBundleBusy(true);
+    setBundleError(null);
+    try {
+      const { blob, filename } = await exportRunBundle(run.id);
+      // Synthesise an <a download> click. The Blob URL is revoked
+      // immediately after to keep the object out of the page's memory.
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setBundleError(e instanceof Error ? e.message : 'Export failed');
+    } finally {
+      setBundleBusy(false);
+    }
+  };
 
   const onReplay = () => {
     const payload = (run.request_payload_json ?? {}) as {
@@ -108,6 +133,16 @@ export function RunDetailView({ initial }: { initial?: RunDetailPayload } = {}) 
         ) : null}
         <button
           type="button"
+          onClick={onExportBundle}
+          disabled={bundleBusy}
+          className="px-3 py-1 text-xs border border-line rounded hover:bg-surface-hover disabled:opacity-50"
+          data-testid="run-detail-export-bundle"
+          title="Download a shareable JSON bundle (collection slice + env without secrets + run output)"
+        >
+          {bundleBusy ? 'Exporting…' : 'Export bundle'}
+        </button>
+        <button
+          type="button"
           onClick={onReplay}
           className="px-3 py-1 text-xs border border-line rounded hover:bg-surface-hover"
           data-testid="run-detail-replay"
@@ -115,6 +150,14 @@ export function RunDetailView({ initial }: { initial?: RunDetailPayload } = {}) 
           Replay
         </button>
       </header>
+      {bundleError ? (
+        <div
+          className="px-4 py-2 text-xs text-status-error bg-status-error/5 border-b border-line-subtle"
+          data-testid="run-detail-export-error"
+        >
+          {bundleError}
+        </div>
+      ) : null}
 
       <section className="px-4 py-2 border-b border-line-subtle text-xs text-fg-subtle flex gap-4 flex-wrap">
         {request_name ? <span>Request: <span className="text-fg">{request_name}</span></span> : null}
