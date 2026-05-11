@@ -8,9 +8,9 @@ use HazemHammad\PostmanClone\Services\Collections\Dto\Request;
  * Decides whether a request should run in a session given a `--filter`
  * expression. Recognised forms:
  *
- *   - `tag:<name>`   — match against an explicit tags array on the request
- *                      (placeholder for v0.4.7+ — currently always misses
- *                      because no parser writes tags yet).
+ *   - `tag:<name>`   — reserved for v0.4.7+ once the parser plumbs tags
+ *                      through the Request DTO. Throws today so callers
+ *                      can't silently get an empty run.
  *   - `name:<sub>`   — case-insensitive substring of the request name.
  *   - `<sub>`        — bare substring: same as `name:<sub>`.
  *
@@ -28,10 +28,13 @@ class RequestFilter
 
         $expr = trim($this->expression);
         if (str_starts_with($expr, 'tag:')) {
-            $needle = strtolower(trim(substr($expr, 4)));
-            // Request DTO ships no tags array today. v0.4.7 will plumb it
-            // through the parser; until then no request matches a tag.
-            return false;
+            // Silent "no requests matched" was misleading — callers got an
+            // empty run with no signal that their filter was unsupported.
+            // Throwing here forces the controller to surface a 422 with the
+            // canned message below; the artisan command does the same.
+            throw new \RuntimeException(
+                'tag: filter is not supported until requests carry tags (v0.4.7 / v0.6). Use name:<substring> or a bare substring.'
+            );
         }
         if (str_starts_with($expr, 'name:')) {
             $needle = strtolower(trim(substr($expr, 5)));

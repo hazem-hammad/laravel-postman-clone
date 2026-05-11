@@ -319,6 +319,18 @@ v0.2.0 release if a contributor picks them up before tag.
 
 ---
 
+### v0.4 follow-ups (filed during implementation)
+
+- **v0.4.f1 — Async `RequestExecutor` for true abort.** v0.4.1 polls
+  `RunSession.status` between requests but cannot interrupt an in-flight
+  Guzzle call (executor uses synchronous `$client->send`). Refactor to
+  `sendAsync()` + `Promise::cancel()` so abort interrupts mid-request.
+  Touches every existing executor test — sequence with a v0.5 or v0.6
+  release where the executor is already being modified.
+  Audience: dev. Size: L.
+
+---
+
 ## v0.3 — Assertions & Schema
 
 **Target:** 2026-09

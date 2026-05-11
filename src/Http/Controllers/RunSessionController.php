@@ -5,6 +5,7 @@ namespace HazemHammad\PostmanClone\Http\Controllers;
 use HazemHammad\PostmanClone\Models\RunSession;
 use HazemHammad\PostmanClone\Services\Reporting\SseReporter;
 use HazemHammad\PostmanClone\Services\Running\CollectionRunner;
+use HazemHammad\PostmanClone\Services\Running\Filters\RequestFilter;
 use HazemHammad\PostmanClone\Services\Running\RunSessionDto;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,6 +43,29 @@ class RunSessionController extends Controller
             'filter' => ['nullable', 'string'],
             'iterations' => ['nullable', 'integer', 'min:1', 'max:1000'],
         ])->validate();
+
+        // Probe the filter up front so the SPA modal can surface "tag:"
+        // (and any future unsupported syntax) as a 422 instead of opening
+        // an SSE stream that would silently drop the throw on the floor.
+        if (! empty($data['filter'])) {
+            try {
+                (new RequestFilter($data['filter']))->matches(
+                    new \HazemHammad\PostmanClone\Services\Collections\Dto\Request(
+                        id: '_probe',
+                        name: '_probe',
+                        method: 'GET',
+                        url: '',
+                        headers: [],
+                        params: [],
+                        bodyMode: null,
+                        body: null,
+                        auth: null,
+                    )
+                );
+            } catch (\RuntimeException $e) {
+                return response()->json(['message' => $e->getMessage()], 422);
+            }
+        }
 
         $session = RunSession::create([
             'collection_id' => $data['collection_id'],
