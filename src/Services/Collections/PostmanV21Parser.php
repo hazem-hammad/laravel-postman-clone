@@ -118,7 +118,66 @@ class PostmanV21Parser
             bodyMode: $this->normalizeBodyMode($req['body']['mode'] ?? null),
             body: $this->normalizeBody($req['body'] ?? null),
             auth: $this->normalizeAuth($req['auth'] ?? null),
+            assertions: $this->parseAssertions($item),
         );
+    }
+
+    /**
+     * Read assertions from the request item using a two-tier strategy:
+     *
+     *   1. **Native shape** — `postman_clone.assertions[]` on the item.
+     *      This is what this package writes on export and is preferred
+     *      whenever present, regardless of any shim.
+     *   2. **v2.1 shim fallback** — Postman.app strips unknown top-level
+     *      keys on save/export, so a collection that round-trips through
+     *      Postman.app loses `postman_clone`. To survive that, on export we
+     *      additionally inline the same JSON payload as a commented-out
+     *      line inside an `event[].script.exec` entry — Postman preserves
+     *      the `event` block verbatim. Here we walk `event[]` entries
+     *      whose `listen` is `test`, look at `script.exec` lines, and
+     *      JSON-decode the first one starting with `// {`.
+     *
+     * Returns an empty list when neither shape yields valid assertions.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected function parseAssertions(array $item): array
+    {
+        // Native shape wins on load.
+        $native = $item['postman_clone']['assertions'] ?? null;
+        if (is_array($native)) {
+            return array_values(array_filter($native, 'is_array'));
+        }
+
+        // v2.1 shim fallback.
+        $events = $item['event'] ?? null;
+        if (! is_array($events)) {
+            return [];
+        }
+
+        foreach ($events as $event) {
+            if (! is_array($event) || ($event['listen'] ?? null) !== 'test') {
+                continue;
+            }
+            $exec = $event['script']['exec'] ?? null;
+            if (! is_array($exec)) {
+                continue;
+            }
+            foreach ($exec as $line) {
+                if (! is_string($line) || ! str_starts_with($line, '// {')) {
+                    continue;
+                }
+                $payload = json_decode(substr($line, 3), true);
+                if (is_array($payload)
+                    && isset($payload['assertions'])
+                    && is_array($payload['assertions'])
+                ) {
+                    return array_values(array_filter($payload['assertions'], 'is_array'));
+                }
+            }
+        }
+
+        return [];
     }
 
     /**
