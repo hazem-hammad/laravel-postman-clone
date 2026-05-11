@@ -5,6 +5,76 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-05-11
+
+Sharing & Reproducibility milestone — any failure becomes a teammate's exact
+reproduction in one click. Curl, permalink, GitHub issue, replay bundle,
+snippet generators in three languages, structural diff between two runs.
+
+### Added
+
+- **v0.5.1 — Copy as curl with secret toggle.** Server-side `CurlRenderer`
+  feeds both the SPA Copy menu and the GitHub issue body (Task 5). Handles
+  all four body modes (raw / urlencoded / form-data / binary) and all four
+  auth schemes. Two toggle states (mask / include secrets), persisted in
+  the UI store. (`1daa898`)
+- **v0.5.2 — Permalink to a stored run.** Stable `/postman/runs/{id}` deep
+  link. Read-only `RunDetailView` renders method/URL/headers/body/response
+  + the v0.3 `AssertionsPanel`. "Replay" button opens the request as a
+  new editable tab. (`3c5de43`)
+- **v0.5.7 — Export single request as Postman v2.1 fragment.**
+  `PostmanFragmentExporter` produces v2.1-compatible single items that
+  re-import cleanly through `PostmanV21Parser`. All body modes, auth
+  schemes, and the assertion shim round-trip. (`8036bd1`)
+- **v0.5.6 — Snippet generators.** Three runnable templates: PHP Guzzle,
+  JS fetch, Python requests. Pluggable `SnippetGeneratorInterface` +
+  `SnippetRegistry` so adding a language is one new class. (`ac3a780`)
+- **v0.5.3 — GitHub issue enrichment.** Issue body now carries masked
+  curl, response headers table, body excerpt (≤2 KB, collapsed), timing,
+  env name, run permalink, package version + branch + commit. 65535-char
+  GitHub cap respected with response excerpt truncated first. Stable
+  section headers (`## Request` / `## Response` / `## Environment` /
+  `## Reproduce`) for grep-friendly downstream tooling. (`de6f372`)
+- **v0.5.4 — Run bundle export.** Single JSON file with collection slice
+  + env (secrets redacted) + run output. Schema versioned and documented
+  at `docs/specs/2026-05-11-run-bundle-schema.md`. 5 MB body cap with
+  `bundle_metadata.body_truncated_at_export` flag. Download via
+  `POST /api/runs/{id}/bundle/export`. (`9a3e780`)
+- **v0.5.5 — Run bundle import + replay.** Validates schema, shows a
+  preview, on confirm creates a new collection (or nests as folder),
+  stores the run as a synthetic `Run` with `is_imported: true`.
+  Imported runs are read-only; replay opens the request as a new tab.
+  Migration `add_is_imported_to_runs`. Round-trip with v0.5.4 verified.
+  (`d159691`)
+- **v0.5.8 — Diff view between two history runs.** `RunDiffer` walks
+  both JSON trees and emits `{path, kind, left, right}` entries
+  (added/removed/changed/type_changed). Side-by-side
+  `/runs/{a}/diff/{b}` view with kind-colored tables. "Compare with…"
+  dropdown lists the last 10 runs of the same request. (`b800414`)
+
+### Changed
+
+- `IssueBodyComposer` extended to carry the full run context. v0.1
+  inputs still work (backward-compatible).
+- `Run` table gained `is_imported` column (nullable boolean).
+- `CollectionEntry.source` union extended with `'imported'`.
+
+### Deferred follow-ups
+
+(See `## v0.4 follow-ups` in `docs/backlog.md`; no new v0.5 follow-ups
+filed during this milestone.)
+
+### Tests
+
+- PHP: 362 passing (was 270 in v0.4; +92 new across curl renderer,
+  permalink endpoint, fragment exporter, snippets, issue body composer,
+  bundle export/import, diff service, diff endpoint, round-trip).
+- SPA: 177 passing (was 155 in v0.4; +22 new across curl button,
+  permalink view, fragment build, snippet build, bundle import dialog,
+  diff view).
+- 2 baseline `DogfoodTicketScapeCollectionTest` failures unchanged.
+- PHPStan level 5: 0 errors.
+
 ## [0.4.0] — 2026-05-11
 
 Runner & CI milestone — collections run from the UI sidebar or
@@ -310,8 +380,9 @@ it leaves your machine."
   KeyValueTable component.
 - PHPStan level 5 with Larastan — 0 errors.
 
+[0.5.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.5.0
 [0.4.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.4.0
 [0.3.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.3.0
 [0.2.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.2.0
 [0.1.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.1.0
-[Unreleased]: https://github.com/hazem-hammad/postman-clone/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/hazem-hammad/postman-clone/compare/v0.5.0...HEAD
