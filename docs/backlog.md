@@ -329,6 +329,26 @@ v0.2.0 release if a contributor picks them up before tag.
   release where the executor is already being modified.
   Audience: dev. Size: L.
 
+- **v0.4.f2 — Data-file picker UI in the SPA run modal.** v0.4.7 shipped
+  the CSV/JSON iteration data loader and `--data` CLI flag, but the SPA
+  run modal still expects manual iteration count only. Add a file picker
+  next to the iteration counter; on file select, parse client-side, show
+  a preview of the first 5 rows, and POST to `/api/run-sessions` with the
+  parsed `dataRows` array. Audience: qc. Size: M.
+
+- **v0.4.f3 — Surface CSV row warnings in `postman-clone:run` output.**
+  `RunCommand` currently swallows the warnings produced by
+  `IterationData::fromCsvWithWarnings`. Call the with-warnings variant
+  and surface each warning via `$this->warn()` so users see "skipped
+  empty row at line 5" instead of silently dropping rows.
+  Audience: dev. Size: S. `good-first-issue`.
+
+- **v0.4.f4 — Typed exception for unsupported filters.** `RequestFilter`
+  throws `\RuntimeException` for unsupported `tag:` expressions; the
+  command catches by message-prefix match. Introduce a typed
+  `UnsupportedFilterException` so the catch is structural, not
+  stringly-typed. Audience: dev. Size: S. `good-first-issue`.
+
 ---
 
 ## v0.3 — Assertions & Schema
