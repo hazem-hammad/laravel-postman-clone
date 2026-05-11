@@ -11,6 +11,7 @@ use HazemHammad\PostmanClone\Http\Controllers\HistoryController;
 use HazemHammad\PostmanClone\Http\Controllers\IssuesController;
 use HazemHammad\PostmanClone\Http\Controllers\MeController;
 use HazemHammad\PostmanClone\Http\Controllers\RequestRunnerController;
+use HazemHammad\PostmanClone\Http\Controllers\RunPermalinkController;
 use HazemHammad\PostmanClone\Http\Controllers\RunSessionController;
 use Illuminate\Support\Facades\Route;
 
@@ -71,8 +72,9 @@ Route::group([
         Route::delete('/run-sessions/{id}', [RunSessionController::class, 'destroy'])->whereNumber('id');
 
         Route::get('/history', [HistoryController::class, 'index']);
-        Route::get('/runs/{id}', [HistoryController::class, 'show']);
-        Route::delete('/runs/{id}', [HistoryController::class, 'destroy']);
+        Route::get('/runs/{id}', [HistoryController::class, 'show'])->whereNumber('id');
+        Route::get('/runs/{id}/detail', [RunPermalinkController::class, 'show'])->whereNumber('id');
+        Route::delete('/runs/{id}', [HistoryController::class, 'destroy'])->whereNumber('id');
 
         Route::get('/issues', [IssuesController::class, 'index']);
         Route::get('/issues/counts', [IssuesController::class, 'counts']);

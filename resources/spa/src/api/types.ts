@@ -174,6 +174,34 @@ export type RunRecordFull = RunRecordSummary & {
   error_message: string | null;
 };
 
+/**
+ * v0.5.2 — full read-only payload for the permalink endpoint. Adds the
+ * assertion outcomes + extracted variables on top of `RunRecordFull` and
+ * carries the parent session + collection display name so the standalone
+ * report can render context without extra fetches.
+ */
+export type RunDetailPayload = {
+  run: RunRecordFull & {
+    assertions_json: AssertionOutcome[] | null;
+    extracted_json: Record<string, unknown> | null;
+  };
+  session: {
+    id: number;
+    collection_id: string | null;
+    folder_id: string | null;
+    environment_id: string | null;
+    status: string;
+    total: number;
+    passed: number;
+    failed: number;
+    skipped: number;
+    started_at: string | null;
+    ended_at: string | null;
+  } | null;
+  collection_name: string | null;
+  request_name: string | null;
+};
+
 export type PreviewResult = {
   url: string;
   resolved_url: string;
