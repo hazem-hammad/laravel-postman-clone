@@ -23,6 +23,12 @@ class CollectionRegistry
             $entries[] = $this->buildUploadEntry($upload);
         }
 
+        // v0.5.5 — bundle-imported collections register the same way uploads
+        // do (one JSON file per row, an index file lists ids + display names).
+        foreach ($this->imported() as $imported) {
+            $entries[] = $this->buildImportedEntry($imported);
+        }
+
         return $entries;
     }
 
@@ -90,6 +96,45 @@ class CollectionRegistry
             'id' => 'up:' . $row['id'],
             'name' => $name,
             'source' => 'upload',
+            'path' => $path,
+            'missing' => $missing,
+        ];
+    }
+
+    /**
+     * @return array<int, array{id:string,original_name:string,imported_at:string}>
+     */
+    protected function imported(): array
+    {
+        $path = Storage::path('imported.json');
+        if (! is_file($path)) {
+            return [];
+        }
+        $data = json_decode((string) file_get_contents($path), associative: true) ?: [];
+        return is_array($data) ? $data : [];
+    }
+
+    /**
+     * @param array{id:string,original_name?:string,imported_at?:string} $row
+     * @return array{id:string,name:string,source:string,path:string,missing:bool}
+     */
+    protected function buildImportedEntry(array $row): array
+    {
+        $path = Storage::importedDir() . '/' . $row['id'] . '.postman_collection.json';
+        $missing = ! is_file($path);
+        $name = $row['original_name'] ?? 'Imported';
+        if (! $missing) {
+            try {
+                $name = $this->loader->load($path)->name;
+            } catch (\Throwable) {
+                // keep original_name
+            }
+        }
+
+        return [
+            'id' => 'imp:' . $row['id'],
+            'name' => $name,
+            'source' => 'imported',
             'path' => $path,
             'missing' => $missing,
         ];

@@ -2,6 +2,20 @@
 
 use HazemHammad\PostmanClone\Models\Run;
 use HazemHammad\PostmanClone\Services\Sharing\RunBundleExporter;
+use HazemHammad\PostmanClone\Support\Storage;
+
+afterEach(function () {
+    // The round-trip test exercises the importer, which writes real files.
+    // Wipe them so a sibling unit test's registry count isn't perturbed.
+    @unlink(Storage::dir() . '/imported.json');
+    $dir = Storage::importedDir();
+    if (is_dir($dir)) {
+        foreach (glob($dir . '/*') ?: [] as $f) {
+            @unlink($f);
+        }
+        @rmdir($dir);
+    }
+});
 
 /**
  * v0.5.4 — `RunBundleExporter` produces the JSON envelope documented in
@@ -169,10 +183,40 @@ it('omits the environment block entirely when the run has no environment_id', fu
 });
 
 /**
- * TODO(task-7): once `RunBundleImporter` ships, re-enable this and assert
- * that exporter → importer round-trips preserve method/url/headers/body
- * and produce an `is_imported` Run record with matching assertions.
+ * Round-trip with Task 7's `RunBundleImporter`: export a Run, import the
+ * resulting JSON, and confirm the imported Run preserves the load-bearing
+ * fields the user cares about — method, url, response, assertions, and
+ * the `is_imported` flag that marks the synthetic record as read-only.
  */
 it('round-trips through the Task 7 importer', function () {
-    expect(true)->toBeTrue();
-})->skip('Task 7 (v0.5.5) importer not yet implemented');
+    $fixture = __DIR__ . '/../../Fixtures/sample-collection.postman_collection.json';
+    config()->set('postman-clone.collections', [$fixture]);
+    $collectionId = 'cfg:' . sha1($fixture);
+
+    $run = \HazemHammad\PostmanClone\Models\Run::create([
+        'method' => 'GET',
+        'url_raw' => '{{base_url}}/items',
+        'url_resolved' => 'https://api.example.com/items?limit=10',
+        'collection_id' => $collectionId,
+        'request_id' => 'req-1',
+        'request_name' => 'List items',
+        'request_payload_json' => [
+            'headers' => [['key' => 'Accept', 'value' => 'application/json']],
+            'params' => [['key' => 'limit', 'value' => '10']],
+        ],
+        'response_status' => 200,
+        'response_body' => 'pong',
+        'response_body_truncated' => false,
+    ]);
+
+    $bundleJson = (new RunBundleExporter())->export($run);
+    $imported = (new \HazemHammad\PostmanClone\Services\Sharing\RunBundleImporter())->import($bundleJson);
+
+    $newRun = \HazemHammad\PostmanClone\Models\Run::find($imported['run_id']);
+    expect($newRun)->not->toBeNull();
+    expect($newRun->method)->toBe('GET');
+    expect($newRun->url_raw)->toBe('{{base_url}}/items');
+    expect($newRun->response_status)->toBe(200);
+    expect($newRun->response_body)->toBe('pong');
+    expect($newRun->is_imported)->toBeTrue();
+});

@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property ?string $error_message
  * @property ?array<int, array<string, mixed>> $assertions_json
  * @property ?array<string, mixed> $extracted_json
+ * @property bool $is_imported
  * @property ?\Illuminate\Support\Carbon $created_at
  */
 class Run extends Model
@@ -47,6 +48,7 @@ class Run extends Model
         'timing_ms' => 'int',
         'assertions_json' => 'array',
         'extracted_json' => 'array',
+        'is_imported' => 'bool',
         'created_at' => 'datetime',
     ];
 

@@ -37,6 +37,50 @@ export async function exportRunBundle(id: number): Promise<{ blob: Blob; filenam
   return { blob, filename };
 }
 
+/**
+ * v0.5.5 — POST `/api/bundles/import` accepts a multipart upload of the
+ * bundle JSON file. Returns the new collection id, the rewritten request
+ * ids, the synthetic Run id, and the bundle's env block (informational).
+ *
+ * Multipart-uploads can't go through the JSON `request()` helper either —
+ * we want the browser to set the boundary header automatically.
+ */
+export type BundleImportResult = {
+  collection_id: string;
+  request_ids: string[];
+  run_id: number;
+  env: {
+    id: string;
+    variables: Array<{ name: string; value: string; is_secret: boolean }>;
+  } | null;
+};
+
+export async function importRunBundle(
+  bundle: Blob | File,
+  targetCollectionId: string | null = null,
+): Promise<BundleImportResult> {
+  const xsrf = readXsrfCookie();
+  const form = new FormData();
+  form.append('bundle', bundle, (bundle as File).name ?? 'bundle.json');
+  if (targetCollectionId) {
+    form.append('target_collection_id', targetCollectionId);
+  }
+  const res = await fetch(`${getApiBase()}/bundles/import`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json',
+      ...(xsrf ? { 'X-XSRF-TOKEN': xsrf } : {}),
+    },
+    body: form,
+  });
+  const payload = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new ApiError(res.status, payload);
+  }
+  return payload as BundleImportResult;
+}
+
 function readXsrfCookie(): string | null {
   if (typeof document === 'undefined') return null;
   const cookies = document.cookie ? document.cookie.split('; ') : [];

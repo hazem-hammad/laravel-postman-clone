@@ -80,6 +80,7 @@ Route::group([
         Route::get('/runs/{id}', [HistoryController::class, 'show'])->whereNumber('id');
         Route::get('/runs/{id}/detail', [RunPermalinkController::class, 'show'])->whereNumber('id');
         Route::post('/runs/{id}/bundle/export', [RunBundleController::class, 'export'])->whereNumber('id');
+        Route::post('/bundles/import', [RunBundleController::class, 'import']);
         Route::delete('/runs/{id}', [HistoryController::class, 'destroy'])->whereNumber('id');
 
         Route::get('/issues', [IssuesController::class, 'index']);

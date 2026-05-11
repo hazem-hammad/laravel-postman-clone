@@ -3,9 +3,14 @@ import { CollectionTree } from './collection-tree';
 import { HistoryList } from './history-list';
 import { RunsList } from './runs-list';
 import { CollectionIssuesDialog } from '../comments/collection-issues-dialog';
+import { BundleImportDialog } from '../runs/bundle-import-dialog';
 
 export function Sidebar() {
   const [issuesFor, setIssuesFor] = useState<string | null>(null);
+  // v0.5.5 — opening this dialog kicks off the run-bundle import flow.
+  // It lives at the sidebar root (not inside History) because the
+  // resulting collection lands in the Collections tree above too.
+  const [importingBundle, setImportingBundle] = useState(false);
 
   return (
     <aside className="w-72 border-r border-line-subtle bg-surface flex flex-col h-full overflow-hidden text-fg">
@@ -20,11 +25,25 @@ export function Sidebar() {
           <HistoryList />
         </Section>
       </div>
+      <div className="border-t border-line-subtle p-2">
+        <button
+          type="button"
+          onClick={() => setImportingBundle(true)}
+          className="w-full px-3 py-1.5 text-xs border border-line rounded hover:bg-surface-hover text-fg"
+          data-testid="sidebar-import-bundle"
+          title="Import a run bundle .json shared by a teammate"
+        >
+          Import bundle…
+        </button>
+      </div>
       {issuesFor ? (
         <CollectionIssuesDialog
           collectionId={issuesFor}
           onClose={() => setIssuesFor(null)}
         />
+      ) : null}
+      {importingBundle ? (
+        <BundleImportDialog onClose={() => setImportingBundle(false)} />
       ) : null}
     </aside>
   );

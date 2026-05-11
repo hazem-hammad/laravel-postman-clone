@@ -1,7 +1,7 @@
 export type CollectionEntry = {
   id: string;
   name: string;
-  source: 'config' | 'upload';
+  source: 'config' | 'upload' | 'imported';
   missing: boolean;
 };
 

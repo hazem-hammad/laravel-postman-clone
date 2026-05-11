@@ -27,6 +27,17 @@ class Storage
         return self::path('uploads');
     }
 
+    /**
+     * v0.5.5 — physical home for collections materialised by the bundle
+     * importer. Lives parallel to `uploads/` so the registry can scan it
+     * with the same shape (one `<id>.postman_collection.json` per entry,
+     * a sibling `imported.json` index).
+     */
+    public static function importedDir(): string
+    {
+        return self::path('imported');
+    }
+
     public static function environmentsOverridePath(): string
     {
         return self::path('environments.local.json');
