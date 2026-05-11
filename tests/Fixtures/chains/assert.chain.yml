@@ -1,0 +1,14 @@
+id: assert-login
+name: Assert login response
+steps:
+  - type: request
+    name: Authenticate
+    request_id: auth-login
+  - type: assert
+    name: Login is OK
+    matchers:
+      - kind: status_equals
+        expected: 200
+      - kind: jsonpath_equals
+        path: $.data.user.role
+        expected: admin

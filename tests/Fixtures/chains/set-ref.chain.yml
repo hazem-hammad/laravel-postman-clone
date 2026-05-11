@@ -1,0 +1,20 @@
+id: set-with-ref
+name: Set step using $ref
+steps:
+  - type: request
+    name: Authenticate
+    request_id: auth-login
+    capture_response_as: login
+  - type: extract
+    name: Capture token
+    source: last_response.body
+    jsonpath: $.data.token
+    as: access_token
+  - type: set
+    name: Mirror token as bearer
+    as: bearer
+    ref: $.scope.access_token
+  - type: set
+    name: Set page size
+    as: page_size
+    value: 25

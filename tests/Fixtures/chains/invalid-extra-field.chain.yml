@@ -1,0 +1,7 @@
+id: invalid-extra-field
+name: Invalid chain — request step has an unknown extra field
+steps:
+  - type: request
+    name: Authenticate
+    request_id: auth-login
+    surprise: this-field-is-not-allowed

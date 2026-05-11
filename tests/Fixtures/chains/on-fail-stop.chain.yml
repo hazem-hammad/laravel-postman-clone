@@ -1,0 +1,11 @@
+id: on-fail-stop
+name: Stop on failure (default-ish, explicit here)
+steps:
+  - type: request
+    name: Risky call
+    request_id: orders-list
+    on_fail:
+      policy: stop
+  - type: request
+    name: Follow-up
+    request_id: orders-list

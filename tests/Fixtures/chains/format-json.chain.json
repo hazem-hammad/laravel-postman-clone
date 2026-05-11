@@ -1,0 +1,11 @@
+{
+    "id": "bare-request",
+    "name": "Bare request",
+    "steps": [
+        {
+            "type": "request",
+            "name": "Fetch orders",
+            "request_id": "orders-list"
+        }
+    ]
+}

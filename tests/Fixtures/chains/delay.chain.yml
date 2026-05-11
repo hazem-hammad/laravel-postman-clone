@@ -1,0 +1,12 @@
+id: delay-between-requests
+name: Throttle between requests
+steps:
+  - type: request
+    name: First request
+    request_id: orders-list
+  - type: delay
+    name: Pause to avoid rate limit
+    ms: 500
+  - type: request
+    name: Second request
+    request_id: orders-list

@@ -1,0 +1,35 @@
+id: login-then-list-orders
+name: Login then list orders
+default_environment: staging
+steps:
+  - type: request
+    name: Authenticate
+    request_id: auth-login
+    capture_response_as: login
+  - type: extract
+    name: Capture access token
+    source: last_response.body
+    jsonpath: $.data.token
+    as: access_token
+  - type: assert
+    name: Login succeeded
+    matchers:
+      - kind: status_equals
+        expected: 200
+  - type: set
+    name: Pin pagination size
+    as: page_size
+    value: 50
+  - type: delay
+    name: Settle session
+    ms: 100
+  - type: request
+    name: List orders
+    request_id: orders-list
+  - type: assert
+    name: Orders returned
+    matchers:
+      - kind: status_equals
+        expected: 200
+      - kind: jsonpath_exists
+        path: $.data

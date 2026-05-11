@@ -1,0 +1,10 @@
+id: invalid-missing-required
+name: Invalid chain — extract step missing required jsonpath
+steps:
+  - type: request
+    name: Authenticate
+    request_id: auth-login
+  - type: extract
+    name: Capture token but without jsonpath
+    source: last_response.body
+    as: access_token

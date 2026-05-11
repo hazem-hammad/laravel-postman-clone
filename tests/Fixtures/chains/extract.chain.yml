@@ -1,0 +1,12 @@
+id: extract-token
+name: Extract token from response
+steps:
+  - type: request
+    name: Authenticate
+    request_id: auth-login
+    capture_response_as: login
+  - type: extract
+    name: Capture access token
+    source: last_response.body
+    jsonpath: $.data.token
+    as: access_token
