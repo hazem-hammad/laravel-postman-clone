@@ -188,7 +188,7 @@ class RequestExecutor
             $assertionRows,
         );
 
-        $evaluation = app(AssertionEvaluator::class)->evaluate($result, $defs);
+        $evaluation = app(AssertionEvaluator::class)->evaluate($result, $defs, $result->body ?? '');
 
         return $result->withEvaluation($evaluation);
     }

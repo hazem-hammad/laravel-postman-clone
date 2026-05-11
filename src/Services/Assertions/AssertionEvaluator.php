@@ -9,14 +9,14 @@ class AssertionEvaluator
     /**
      * @param array<int, AssertionDefinition> $assertions
      */
-    public function evaluate(ResultDto $result, array $assertions): EvaluationResult
+    public function evaluate(ResultDto $result, array $assertions, string $resolvedBody = ''): EvaluationResult
     {
         $outcomes = [];
         $extracted = [];
 
         foreach ($assertions as $def) {
-            $actual = $this->extractActual($result, $def);
-            [$ok, $reason] = $this->applyOperator($def->operator, $actual, $def->expected);
+            $actual = $this->extractActual($result, $def, $resolvedBody);
+            [$ok, $reason] = MatcherLibrary::apply($def->operator, $actual, $def->expected);
 
             $outcomes[] = new AssertionOutcome(
                 id: $def->id,
@@ -32,31 +32,44 @@ class AssertionEvaluator
         return new EvaluationResult($outcomes, $extracted);
     }
 
-    private function extractActual(ResultDto $result, AssertionDefinition $def): mixed
+    private function extractActual(ResultDto $result, AssertionDefinition $def, string $resolvedBody): mixed
     {
         return match ($def->matcher) {
             'status' => $result->status,
-            // Task 2 expands: header, body.json, body.text, body.schema, response_time_ms.
+            'response_time_ms' => $result->timingMs,
+            'header' => $this->headerValue(
+                $result->headers,
+                isset($def->targetMeta['header']) ? (string) $def->targetMeta['header'] : '',
+            ),
+            'body.text' => $resolvedBody,
+            'body.json' => JsonPathEvaluator::get(
+                $resolvedBody === '' ? null : json_decode($resolvedBody, true),
+                isset($def->targetMeta['path']) ? (string) $def->targetMeta['path'] : '$',
+            ),
+            // 'body.schema' lands in Task 4 (v0.3.2).
+            // 'extract' lands in Task 6 (v0.3.6).
             default => throw new \LogicException("Matcher '{$def->matcher}' not yet supported"),
         };
     }
 
     /**
-     * @return array{0: bool, 1: ?string}
+     * Headers are stored as ['Name' => ['v1', 'v2']]. Case-insensitive lookup;
+     * multi-valued headers are joined with `, ` for the matcher payload.
+     *
+     * @param array<string, array<int,string>> $headers
      */
-    private function applyOperator(string $op, mixed $actual, mixed $expected): array
+    private function headerValue(array $headers, string $name): ?string
     {
-        // Task 2 expands: not_equals, contains, regex, exists, type, range, length.
-        if ($op === 'equals') {
-            $ok = $actual == $expected;
-            if ($ok) {
-                return [true, null];
-            }
-            $expectedStr = is_scalar($expected) ? (string) $expected : (string) json_encode($expected);
-            $actualStr = is_scalar($actual) ? (string) $actual : (string) json_encode($actual);
-
-            return [false, "expected {$expectedStr}, got {$actualStr}"];
+        if ($name === '') {
+            return null;
         }
-        throw new \LogicException("Operator '{$op}' not yet supported");
+        $lower = strtolower($name);
+        foreach ($headers as $key => $values) {
+            if (strtolower((string) $key) === $lower) {
+                return implode(', ', $values);
+            }
+        }
+
+        return null;
     }
 }
