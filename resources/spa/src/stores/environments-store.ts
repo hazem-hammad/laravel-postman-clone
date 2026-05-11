@@ -6,15 +6,23 @@ import { setEnvOverride, clearEnvOverride } from '@/api/env-overrides';
 type State = {
   environments: EnvironmentDetail[];
   activeId: string | null;
+  // Session-local overrides written by the `extract` assertion matcher.
+  // Layered on top of env config + persisted overrides during {{var}}
+  // substitution. Intentionally never persisted: a page reload wipes them
+  // so chained values don't outlive their request lineage.
+  transientOverrides: Record<string, string>;
   refresh: () => Promise<void>;
   setActive: (id: string | null) => void;
   setOverride: (envId: string, name: string, value: string) => Promise<void>;
   clearOverride: (envId: string, name: string) => Promise<void>;
+  setExtracted: (next: Record<string, unknown>) => void;
+  clearTransientOverrides: () => void;
 };
 
 export const useEnvironmentsStore = create<State>((set, get) => ({
   environments: [],
   activeId: null,
+  transientOverrides: {},
 
   async refresh() {
     const environments = await listEnvironments();
@@ -43,6 +51,25 @@ export const useEnvironmentsStore = create<State>((set, get) => ({
   async clearOverride(envId, name) {
     await clearEnvOverride(envId, name);
     await get().refresh();
+  },
+
+  setExtracted(next) {
+    set((s) => {
+      const stringified: Record<string, string> = { ...s.transientOverrides };
+      for (const [k, v] of Object.entries(next)) {
+        // Coerce non-string values so the substitution layer (which works on
+        // strings) can interpolate them. Objects/arrays go through JSON; the
+        // rest go through String() — that gives numbers and booleans their
+        // expected human form ("42", "true").
+        if (v === null || v === undefined) continue;
+        stringified[k] = typeof v === 'object' ? JSON.stringify(v) : String(v);
+      }
+      return { transientOverrides: stringified };
+    });
+  },
+
+  clearTransientOverrides() {
+    set({ transientOverrides: {} });
   },
 }));
 

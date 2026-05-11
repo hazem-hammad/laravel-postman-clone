@@ -35,8 +35,11 @@ class HistoryRecorder
         $assertionsJson = is_array($evaluationArray['outcomes'] ?? null)
             ? $evaluationArray['outcomes']
             : null;
+        // Extracted values come straight from the response body — if a JSON
+        // field happens to be token-shaped, it must be redacted before we
+        // persist it, same as headers/body/params.
         $extractedJson = is_array($evaluationArray['extracted'] ?? null) && $evaluationArray['extracted'] !== []
-            ? $evaluationArray['extracted']
+            ? SecretMasker::maskArray($evaluationArray['extracted'], $secrets)
             : null;
 
         $run = Run::create([

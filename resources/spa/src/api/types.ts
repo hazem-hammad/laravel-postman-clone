@@ -103,7 +103,7 @@ export type EnvironmentVariable = {
   name: string;
   value: string;
   is_secret: boolean;
-  source: 'collection' | 'config' | 'override';
+  source: 'collection' | 'config' | 'override' | 'extracted';
 };
 
 export type EnvironmentDetail = {
@@ -123,7 +123,7 @@ export type Assertion = {
   matcher: 'status' | 'header' | 'body.json' | 'body.text' | 'body.schema' | 'response_time_ms' | 'extract';
   operator: string;
   expected: unknown;
-  target_meta?: { path?: string; header?: string; schema?: string };
+  target_meta?: { path?: string; header?: string; schema?: string; as?: string };
 };
 
 export type AssertionOutcome = Omit<Assertion, 'target_meta'> & {

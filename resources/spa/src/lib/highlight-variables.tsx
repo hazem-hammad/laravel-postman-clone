@@ -45,12 +45,18 @@ export type VarMap = Map<string, { value: string; isSecret: boolean; source: str
 export function useActiveVariables(): VarMap {
   const environments = useEnvironmentsStore((s) => s.environments);
   const activeId = useEnvironmentsStore((s) => s.activeId);
+  const transient = useEnvironmentsStore((s) => s.transientOverrides);
   const env = environments.find((e) => e.id === activeId);
   const map: VarMap = new Map();
   if (env) {
     for (const v of env.variables) {
       map.set(v.name, { value: v.value, isSecret: v.is_secret, source: v.source });
     }
+  }
+  // Session-local extractions win over both collection and override layers.
+  // They are never persisted, so this layer evaporates on reload.
+  for (const [name, value] of Object.entries(transient)) {
+    map.set(name, { value, isSecret: false, source: 'extracted' });
   }
   return map;
 }

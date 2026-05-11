@@ -52,6 +52,13 @@ export function Workspace() {
         assertions: tab.assertions,
       });
       setResult(tab.id, res.result);
+      // Pipe any v0.3.6 `extract` outputs into the session-local
+      // transientOverrides slice so subsequent requests can {{interpolate}}
+      // them. Cleared on page reload — never persisted to disk.
+      const extracted = res.result.evaluation?.extracted ?? {};
+      if (Object.keys(extracted).length > 0) {
+        useEnvironmentsStore.getState().setExtracted(extracted);
+      }
       void useHistoryStore.getState().refresh();
     } catch (e) {
       if (e instanceof ApiError) {

@@ -5,7 +5,7 @@ namespace HazemHammad\PostmanClone\Services\Assertions;
 class AssertionDefinition
 {
     /**
-     * @param array{path?: string, header?: string, schema?: string} $targetMeta
+     * @param array{path?: string, header?: string, schema?: string, as?: string} $targetMeta
      */
     public function __construct(
         public readonly string $id,
@@ -21,7 +21,7 @@ class AssertionDefinition
      */
     public static function fromArray(array $row): self
     {
-        /** @var array{path?: string, header?: string, schema?: string} $targetMeta */
+        /** @var array{path?: string, header?: string, schema?: string, as?: string} $targetMeta */
         $targetMeta = is_array($row['target_meta'] ?? null) ? $row['target_meta'] : [];
 
         return new self(
