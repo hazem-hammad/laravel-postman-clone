@@ -66,6 +66,7 @@ function seedRequestTab(): string {
     assertions: [],
     subTab: 'params',
     lastResult: SAMPLE_RESULT,
+    lastRunId: null,
     sending: false,
     dirty: false,
   };

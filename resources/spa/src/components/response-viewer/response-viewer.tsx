@@ -87,7 +87,7 @@ export function ResponseViewer({
         </div>
       </div>
       <div className="flex-1 overflow-auto flex flex-col min-h-0">
-        {sub === 'body' && <ResponseBodyView result={result} />}
+        {sub === 'body' && <ResponseBodyView result={result} runId={tab.lastRunId ?? null} />}
         {sub === 'headers' && <HeaderTable result={result} />}
         {sub === 'tests' && <AssertionsPanel evaluation={result?.evaluation ?? null} />}
       </div>

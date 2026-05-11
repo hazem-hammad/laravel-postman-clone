@@ -69,6 +69,7 @@ class HistoryRecorder
             'response_status' => $result->status,
             'response_headers_json' => $result->headers,
             'response_body' => $result->body,
+            'response_body_path' => $result->bodyFilePath,
             'response_body_truncated' => $result->bodyTruncated,
             'response_size_bytes' => $result->sizeBytes,
             'timing_ms' => $result->timingMs,

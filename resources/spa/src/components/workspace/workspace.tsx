@@ -55,7 +55,7 @@ export function Workspace() {
         request_name: tab.name,
         assertions: tab.assertions,
       });
-      setResult(tab.id, res.result);
+      setResult(tab.id, res.result, res.run_id);
       // Pipe any v0.3.6 `extract` outputs into the session-local
       // transientOverrides slice so subsequent requests can {{interpolate}}
       // them. Cleared on page reload — never persisted to disk.

@@ -157,11 +157,29 @@ export type RunResult = {
   headers: Record<string, string[]>;
   body: string | null;
   body_truncated: boolean;
+  /**
+   * v0.7.3 — set when the response exceeded the in-memory cap and was
+   * spilled to disk server-side. `body` is null in that case and the
+   * viewer must paginate through `GET /api/runs/{id}/body`.
+   */
+  body_streamed?: boolean;
   size_bytes: number | null;
   timing_ms: number;
   error_kind: string | null;
   error_message: string | null;
   evaluation: EvaluationResult | null;
+};
+
+/**
+ * v0.7.3 — chunk envelope returned by `GET /api/runs/{id}/body`. Used by
+ * the response-viewer's streamed-body paginator.
+ */
+export type RunBodyChunk = {
+  content: string;
+  offset: number;
+  length: number;
+  total_bytes: number;
+  eof: boolean;
 };
 
 export type RunRecordSummary = {

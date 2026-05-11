@@ -1,6 +1,18 @@
 import { ApiError, request } from './client';
-import type { Assertion, AuthScheme, FormDataRow, KeyValue, PreviewResult, RunResult } from './types';
+import type { Assertion, AuthScheme, FormDataRow, KeyValue, PreviewResult, RunBodyChunk, RunResult } from './types';
 import { getApiBase } from '@/lib/runtime';
+
+/**
+ * v0.7.3 — fetch a chunk of a streamed response body. The server-side
+ * executor spills bodies >5 MB to disk and the viewer paginates through
+ * them here. `length` is capped at 8 MiB server-side to bound memory.
+ */
+export const fetchRunBodyChunk = (
+  runId: number,
+  offset: number,
+  length: number,
+): Promise<RunBodyChunk> =>
+  request<RunBodyChunk>(`/runs/${runId}/body?offset=${offset}&length=${length}`);
 
 export type RunInput = {
   method: string;

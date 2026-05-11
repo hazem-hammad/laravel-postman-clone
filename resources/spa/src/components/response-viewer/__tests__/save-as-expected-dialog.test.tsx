@@ -80,6 +80,7 @@ beforeEach(() => {
           error_message: null,
           evaluation: null,
         },
+        lastRunId: null,
         sending: false,
         dirty: false,
       },

@@ -86,20 +86,32 @@ it('reports network error with kind=network on connection failure', function () 
     expect($result->errorKind)->toBe('network');
 });
 
-it('truncates response body at the configured cap', function () {
+it('spills response bodies past the in-memory cap to disk', function () {
+    // v0.7.3 — bodies that exceed `response_body_cap_mb` are now written
+    // to a temp file under `storage/postman-clone/response-bodies/`
+    // rather than truncated in memory. The DTO surfaces this via
+    // `bodyStreamed=true` and a null `body`.
     $cap = 1024; // 1 KB cap
     $oversized = str_repeat('a', $cap * 2);
     $mock = new MockHandler([new Response(200, [], $oversized)]);
-    $exec = makeExecutor($mock, ['response_body_cap_mb' => 1 / 1024]); // 1 KB
+    $exec = makeExecutor($mock, [
+        'response_body_cap_mb' => 1 / 1024, // 1 KB
+        'max_streamed_body_mb' => 1,        // plenty of headroom (1 MB)
+    ]);
 
     $result = $exec->execute([
         'method' => 'GET', 'url' => 'https://x.test',
         'headers' => [], 'params' => [], 'body_mode' => null, 'body' => null,
     ]);
 
-    expect(strlen($result->body))->toBe($cap);
-    expect($result->bodyTruncated)->toBeTrue();
+    expect($result->body)->toBeNull();
+    expect($result->bodyStreamed)->toBeTrue();
+    expect($result->bodyTruncated)->toBeFalse();
     expect($result->sizeBytes)->toBe($cap * 2);
+    expect($result->bodyFilePath)->not->toBeNull();
+    expect(is_file($result->bodyFilePath))->toBeTrue();
+    expect((int) filesize($result->bodyFilePath))->toBe($cap * 2);
+    @unlink($result->bodyFilePath);
 });
 
 it('sends a raw JSON body when body_mode = raw', function () {

@@ -24,7 +24,8 @@ class RequestExecutor
      *   response_body_cap_mb:int|float,
      *   follow_redirects:bool,
      *   max_redirects:int,
-     *   verify_tls:bool
+     *   verify_tls:bool,
+     *   max_streamed_body_mb?:int|float
      * } $config
      */
     public function __construct(
@@ -447,35 +448,172 @@ class RequestExecutor
     protected function buildResult(ResponseInterface $response, int $cap, int $timingMs): ResultDto
     {
         $stream = $response->getBody();
+        $maxStreamMb = (float) ($this->config['max_streamed_body_mb'] ?? 50);
+        $streamCap = (int) ($maxStreamMb * 1024 * 1024);
+
+        // Fast-path: if the upstream declared a Content-Length above the
+        // in-memory cap, switch straight to disk-spill without ever
+        // allocating the body into a PHP string. For unknown-length
+        // responses the loop below upgrades to disk-spill on the first
+        // chunk that pushes past the cap.
+        $declaredLength = null;
+        if ($response->hasHeader('Content-Length')) {
+            $headerVal = $response->getHeaderLine('Content-Length');
+            if ($headerVal !== '' && ctype_digit($headerVal)) {
+                $declaredLength = (int) $headerVal;
+            }
+        }
+
+        if ($declaredLength !== null && $declaredLength > $cap) {
+            return $this->spillToDisk($response, $stream, $streamCap, $timingMs);
+        }
+
         $body = '';
         $totalSize = 0;
         $truncated = false;
+        $spillHandle = null;
+        $spillPath = null;
 
         while (! $stream->eof()) {
             $chunk = $stream->read(8192);
-            $totalSize += strlen($chunk);
-            if (strlen($body) < $cap) {
-                $remaining = $cap - strlen($body);
-                if (strlen($chunk) > $remaining) {
-                    $body .= substr($chunk, 0, $remaining);
-                    $truncated = true;
-                } else {
-                    $body .= $chunk;
-                }
-            } else {
-                $truncated = true;
+            $chunkLen = strlen($chunk);
+            if ($chunkLen === 0) {
+                continue;
             }
+            $totalSize += $chunkLen;
+
+            if ($spillHandle !== null) {
+                // Already spilling — append until we hit the streamed cap.
+                if ($totalSize <= $streamCap) {
+                    fwrite($spillHandle, $chunk);
+                } else {
+                    $allowed = $streamCap - ($totalSize - $chunkLen);
+                    if ($allowed > 0) {
+                        fwrite($spillHandle, substr($chunk, 0, $allowed));
+                    }
+                    $truncated = true;
+                }
+                continue;
+            }
+
+            // Still in the in-memory phase. Append until we'd exceed `cap`,
+            // then convert what's buffered into a spill file and continue
+            // writing the rest of the chunk there. This handles both the
+            // "Content-Length missing" and "Content-Length lying" cases
+            // without an extra allocation pass.
+            if (strlen($body) + $chunkLen <= $cap) {
+                $body .= $chunk;
+            } else {
+                $remaining = $cap - strlen($body);
+                if ($remaining > 0) {
+                    $body .= substr($chunk, 0, $remaining);
+                }
+                // Promote to disk-spill.
+                [$spillHandle, $spillPath] = $this->openSpillFile();
+                fwrite($spillHandle, $body);
+                $tail = substr($chunk, $remaining);
+                if ($tail !== '') {
+                    fwrite($spillHandle, $tail);
+                }
+                $body = '';
+            }
+        }
+
+        if ($spillHandle !== null) {
+            fclose($spillHandle);
+            return new ResultDto(
+                status: $response->getStatusCode(),
+                headers: $response->getHeaders(),
+                body: null,
+                bodyTruncated: $truncated,
+                sizeBytes: $totalSize,
+                timingMs: $timingMs,
+                errorKind: null,
+                errorMessage: null,
+                bodyFilePath: $spillPath,
+                bodyStreamed: true,
+            );
         }
 
         return new ResultDto(
             status: $response->getStatusCode(),
             headers: $response->getHeaders(),
             body: $body,
-            bodyTruncated: $truncated,
+            bodyTruncated: false,
             sizeBytes: $totalSize,
             timingMs: $timingMs,
             errorKind: null,
             errorMessage: null,
         );
+    }
+
+    /**
+     * Stream the upstream body straight to disk. Used when the declared
+     * `Content-Length` is already over the in-memory cap, so we can skip
+     * the buffering phase entirely.
+     */
+    protected function spillToDisk(
+        ResponseInterface $response,
+        \Psr\Http\Message\StreamInterface $stream,
+        int $streamCap,
+        int $timingMs
+    ): ResultDto {
+        [$handle, $path] = $this->openSpillFile();
+        $totalSize = 0;
+        $truncated = false;
+
+        while (! $stream->eof()) {
+            $chunk = $stream->read(8192);
+            $chunkLen = strlen($chunk);
+            if ($chunkLen === 0) {
+                continue;
+            }
+            $totalSize += $chunkLen;
+            if ($totalSize <= $streamCap) {
+                fwrite($handle, $chunk);
+            } else {
+                $allowed = $streamCap - ($totalSize - $chunkLen);
+                if ($allowed > 0) {
+                    fwrite($handle, substr($chunk, 0, $allowed));
+                }
+                $truncated = true;
+            }
+        }
+        fclose($handle);
+
+        return new ResultDto(
+            status: $response->getStatusCode(),
+            headers: $response->getHeaders(),
+            body: null,
+            bodyTruncated: $truncated,
+            sizeBytes: $totalSize,
+            timingMs: $timingMs,
+            errorKind: null,
+            errorMessage: null,
+            bodyFilePath: $path,
+            bodyStreamed: true,
+        );
+    }
+
+    /**
+     * Allocate a fresh spill file under `storage/postman-clone/response-bodies/`
+     * and return `[$handle, $absolutePath]`. The filename embeds a uniqid
+     * so concurrent executions never collide; the recorded `Run` row's id
+     * isn't known yet at this layer.
+     *
+     * @return array{0:resource,1:string}
+     */
+    protected function openSpillFile(): array
+    {
+        $dir = \HazemHammad\PostmanClone\Support\Storage::path('response-bodies');
+        if (! is_dir($dir)) {
+            @mkdir($dir, 0775, recursive: true);
+        }
+        $path = $dir . '/' . uniqid('body_', true) . '.bin';
+        $handle = fopen($path, 'wb');
+        if ($handle === false) {
+            throw new \RuntimeException("Could not open response spill file: {$path}");
+        }
+        return [$handle, $path];
     }
 }

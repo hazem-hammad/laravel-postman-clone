@@ -19,6 +19,14 @@ class ResultDto
         public readonly ?string $errorKind,
         public readonly ?string $errorMessage,
         public readonly ?EvaluationResult $evaluation = null,
+        /**
+         * v0.7.3 — when the response body exceeded the in-memory cap and
+         * was written to disk, `body` is null and this holds the absolute
+         * filesystem path. Persisted to `runs.response_body_path` so the
+         * SPA can paginate chunks via `GET /api/runs/{id}/body`.
+         */
+        public readonly ?string $bodyFilePath = null,
+        public readonly bool $bodyStreamed = false,
     ) {
     }
 
@@ -54,6 +62,8 @@ class ResultDto
             errorKind: $this->errorKind,
             errorMessage: $this->errorMessage,
             evaluation: $evaluation,
+            bodyFilePath: $this->bodyFilePath,
+            bodyStreamed: $this->bodyStreamed,
         );
     }
 
@@ -67,6 +77,7 @@ class ResultDto
             'headers' => $this->headers,
             'body' => $this->body,
             'body_truncated' => $this->bodyTruncated,
+            'body_streamed' => $this->bodyStreamed,
             'size_bytes' => $this->sizeBytes,
             'timing_ms' => $this->timingMs,
             'error_kind' => $this->errorKind,

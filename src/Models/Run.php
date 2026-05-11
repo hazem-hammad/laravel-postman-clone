@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property ?int $response_status
  * @property ?array<string, mixed> $response_headers_json
  * @property ?string $response_body
+ * @property ?string $response_body_path
  * @property bool $response_body_truncated
  * @property ?int $response_size_bytes
  * @property ?int $timing_ms

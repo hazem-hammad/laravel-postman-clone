@@ -33,6 +33,14 @@ export type Tab = {
   // own active sub-tab independently). Defaults to 'body' on open.
   subTab: RequestSubTab;
   lastResult: RunResult | null;
+  /**
+   * v0.7.3 — the Run row id for the last completed run on this tab.
+   * Needed by the response-body viewer's streamed-body paginator to
+   * call `GET /api/runs/{id}/body`. Optional so the many existing test
+   * fixtures that build a `Tab` literal don't have to be updated; the
+   * paginator treats `null` / `undefined` identically.
+   */
+  lastRunId?: number | null;
   sending: boolean;
   dirty: boolean;
 };
@@ -42,7 +50,7 @@ export type Tab = {
 // have to thread defaults through. New tabs always start at no-auth /
 // no-assertions; the auth-editor and tests-editor are the only producers
 // that flip them.
-type OpenInput = Omit<Tab, 'id' | 'subTab' | 'auth' | 'assertions' | 'lastResult' | 'sending' | 'dirty'>;
+type OpenInput = Omit<Tab, 'id' | 'subTab' | 'auth' | 'assertions' | 'lastResult' | 'lastRunId' | 'sending' | 'dirty'>;
 
 type State = {
   tabs: Tab[];
@@ -62,7 +70,7 @@ type State = {
   setActive: (id: string) => void;
   setSubTab: (id: string, subTab: Tab['subTab']) => void;
   setSending: (id: string, sending: boolean) => void;
-  setResult: (id: string, result: RunResult) => void;
+  setResult: (id: string, result: RunResult, runId?: number | null) => void;
   markClean: (id: string) => void;
 };
 
@@ -99,7 +107,7 @@ export const useTabsStore = create<State>()(
         set({
           tabs: [
             ...get().tabs,
-            { ...input, id, runSessionId: null, auth: null, assertions: [], subTab: 'body', lastResult: null, sending: false, dirty: false },
+            { ...input, id, runSessionId: null, auth: null, assertions: [], subTab: 'body', lastResult: null, lastRunId: null, sending: false, dirty: false },
           ],
           activeId: id,
         });
@@ -134,6 +142,7 @@ export const useTabsStore = create<State>()(
               assertions: [],
               subTab: 'body',
               lastResult: null,
+              lastRunId: null,
               sending: false,
               dirty: false,
             },
@@ -198,9 +207,21 @@ export const useTabsStore = create<State>()(
         });
       },
 
-      setResult(id, result) {
+      setResult(id, result, runId) {
         set({
-          tabs: get().tabs.map((t) => (t.id === id ? { ...t, lastResult: result, sending: false } : t)),
+          tabs: get().tabs.map((t) =>
+            t.id === id
+              ? {
+                  ...t,
+                  lastResult: result,
+                  // `runId === undefined` means the caller didn't supply
+                  // one (e.g. local error-path setResult in workspace.tsx);
+                  // keep whatever was there. An explicit `null` clears it.
+                  lastRunId: runId === undefined ? t.lastRunId : runId,
+                  sending: false,
+                }
+              : t,
+          ),
         });
       },
 
@@ -212,13 +233,13 @@ export const useTabsStore = create<State>()(
     }),
     {
       name: 'postman-clone-tabs',
-      version: 4,
+      version: 5,
       storage: createJSONStorage(() => localStorage),
       // Don't persist transient runtime state — only what's needed to
       // restore the workspace shape. lastResult is too big and sending
       // would get stuck if persisted mid-flight.
       partialize: (s) => ({
-        tabs: s.tabs.map((t) => ({ ...t, lastResult: null, sending: false })),
+        tabs: s.tabs.map((t) => ({ ...t, lastResult: null, lastRunId: null, sending: false })),
         activeId: s.activeId,
         // Never persist the suppression list — it's purely an in-memory
         // race-prevention guard scoped to a single click.
@@ -252,6 +273,12 @@ export const useTabsStore = create<State>()(
           // renders the regular request editor for any pre-existing tab.
           if (version < 4) {
             tabs = tabs.map((t) => ({ ...t, runSessionId: t.runSessionId ?? null }));
+          }
+          // v4 → v5: tabs gained `lastRunId` (v0.7.3 streamed-body
+          // viewer). Default to null — rehydrated tabs have no live run
+          // yet anyway, so this only matters once the user re-sends.
+          if (version < 5) {
+            tabs = tabs.map((t) => ({ ...t, lastRunId: t.lastRunId ?? null }));
           }
           return { ...p, tabs };
         }

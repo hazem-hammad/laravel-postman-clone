@@ -13,6 +13,7 @@ use HazemHammad\PostmanClone\Http\Controllers\HistoryController;
 use HazemHammad\PostmanClone\Http\Controllers\IssuesController;
 use HazemHammad\PostmanClone\Http\Controllers\MeController;
 use HazemHammad\PostmanClone\Http\Controllers\RequestRunnerController;
+use HazemHammad\PostmanClone\Http\Controllers\RunBodyController;
 use HazemHammad\PostmanClone\Http\Controllers\RunBundleController;
 use HazemHammad\PostmanClone\Http\Controllers\RunDiffController;
 use HazemHammad\PostmanClone\Http\Controllers\RunPermalinkController;
@@ -101,6 +102,7 @@ Route::group([
         // a run id when the `{id}` constraint is relaxed in tests.
         Route::get('/runs/diff', [RunDiffController::class, 'show']);
         Route::get('/runs/{id}', [HistoryController::class, 'show'])->whereNumber('id');
+        Route::get('/runs/{id}/body', [RunBodyController::class, 'show'])->whereNumber('id');
         Route::get('/runs/{id}/detail', [RunPermalinkController::class, 'show'])->whereNumber('id');
         Route::post('/runs/{id}/bundle/export', [RunBundleController::class, 'export'])->whereNumber('id');
         Route::post('/bundles/import', [RunBundleController::class, 'import']);

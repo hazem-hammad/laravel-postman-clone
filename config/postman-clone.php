@@ -83,6 +83,12 @@ return [
     'execution' => [
         'timeout_seconds' => 30,
         'response_body_cap_mb' => 5,
+        // v0.7.3 — when a response exceeds `response_body_cap_mb`, the
+        // executor spills it to a temp file under
+        // `storage/postman-clone/response-bodies/` instead of dropping the
+        // tail. This cap is the hard ceiling on streamed bodies; bytes
+        // past it are still discarded with `body_truncated: true`.
+        'max_streamed_body_mb' => 50,
         'follow_redirects' => true,
         'max_redirects' => 5,
         'verify_tls' => true,

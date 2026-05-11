@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RunResult } from '@/api/types';
+import { fetchRunBodyChunk } from '@/api/runs';
 import { useUiStore, type ResponseBodyFormat } from '@/stores/ui-store';
 import { highlightJson } from '@/lib/highlight-json';
 import { MonacoArea } from '@/components/monaco-area';
@@ -32,7 +33,29 @@ function getContentType(headers: Record<string, string[]>): string {
   return '';
 }
 
-export function ResponseBodyView({ result }: { result: RunResult | null }) {
+const STREAMED_CHUNK_BYTES = 64 * 1024;
+
+/**
+ * v0.7.3 — when the server marks a response as streamed (body spilled to
+ * disk), the SPA gets a `body: null` and must paginate through
+ * `GET /api/runs/{id}/body`. This view fetches the initial 64 KB on
+ * mount, appends more on scroll, and offers a "Download full" escape
+ * hatch that asks for the entire remaining body in one shot.
+ */
+export function ResponseBodyView({
+  result,
+  runId,
+}: {
+  result: RunResult | null;
+  runId?: number | null;
+}) {
+  if (result?.body_streamed && (runId ?? null) !== null) {
+    return <StreamedBodyView runId={runId as number} result={result} />;
+  }
+  return <InlineBodyView result={result} />;
+}
+
+function InlineBodyView({ result }: { result: RunResult | null }) {
   const fmt = useUiStore((s) => s.responseBodyFormat);
   const setFmt = useUiStore((s) => s.setResponseBodyFormat);
 
@@ -92,6 +115,179 @@ export function ResponseBodyView({ result }: { result: RunResult | null }) {
       )}
     </div>
   );
+}
+
+/**
+ * v0.7.3 — paginated viewer for streamed response bodies. We deliberately
+ * use a plain scroll container instead of Monaco here: Monaco's diff-on-
+ * change pass is O(text length) and pasting a 50 MB body into it freezes
+ * the editor. A `<pre>` with whitespace-preserved text scrolls without
+ * re-layout cost. Syntax colouring is the trade-off, but the user can
+ * still `Download full` to feed it into a real editor.
+ */
+export function StreamedBodyView({
+  runId,
+  result,
+}: {
+  runId: number;
+  result: RunResult;
+}) {
+  const contentType = useMemo(() => getContentType(result.headers), [result.headers]);
+  const [content, setContent] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState<number | null>(result.size_bytes ?? null);
+  const [eof, setEof] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  // Guard against concurrent fetches racing each other into duplicate
+  // appends — `loading` alone doesn't help because React batches the
+  // state update, so the scroll handler can fire twice before `loading`
+  // becomes true.
+  const inFlight = useRef(false);
+
+  const loadNext = useCallback(async () => {
+    if (eof || inFlight.current) return;
+    inFlight.current = true;
+    setLoading(true);
+    setError(null);
+    try {
+      const chunk = await fetchRunBodyChunk(runId, offset, STREAMED_CHUNK_BYTES);
+      setContent((prev) => prev + chunk.content);
+      setOffset(chunk.offset + chunk.length);
+      setTotal(chunk.total_bytes);
+      if (chunk.eof) setEof(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+      inFlight.current = false;
+    }
+  }, [runId, offset, eof]);
+
+  // Initial chunk. Re-fires when `runId` changes (e.g. user re-sends and
+  // gets a new streamed run on the same tab).
+  useEffect(() => {
+    setContent('');
+    setOffset(0);
+    setEof(false);
+    setError(null);
+    setTotal(result.size_bytes ?? null);
+    inFlight.current = false;
+    // Defer to next tick so the cleared state lands before the fetch
+    // schedules a setState — otherwise React can drop the initial setContent.
+    let cancelled = false;
+    (async () => {
+      try {
+        inFlight.current = true;
+        setLoading(true);
+        const chunk = await fetchRunBodyChunk(runId, 0, STREAMED_CHUNK_BYTES);
+        if (cancelled) return;
+        setContent(chunk.content);
+        setOffset(chunk.offset + chunk.length);
+        setTotal(chunk.total_bytes);
+        if (chunk.eof) setEof(true);
+      } catch (e) {
+        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+      } finally {
+        if (!cancelled) setLoading(false);
+        inFlight.current = false;
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [runId, result.size_bytes]);
+
+  const onScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || eof || loading) return;
+    // "Near the bottom" is 200 px — same heuristic the task brief calls
+    // out. Smaller than that would feel jumpy on fast scrolls; larger
+    // would prefetch more aggressively than needed.
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 200) {
+      void loadNext();
+    }
+  }, [eof, loading, loadNext]);
+
+  const downloadFull = useCallback(async () => {
+    if (total === null) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const chunk = await fetchRunBodyChunk(runId, 0, total);
+      const blob = new Blob([chunk.content], { type: contentType || 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `run-${runId}-body.bin`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [runId, total, contentType]);
+
+  return (
+    <div
+      className="flex-1 flex flex-col min-h-0 min-w-0"
+      data-testid="streamed-body-view"
+      style={{ background: 'var(--pc-code-bg)' }}
+    >
+      <div className="px-3 py-1.5 border-b border-line-subtle flex items-center gap-2 text-xs bg-app">
+        <span className="text-fg-subtle font-mono text-[11px]">
+          Showing {formatBytes(content.length)}
+          {total !== null ? ` / ${formatBytes(total)}` : ''}
+        </span>
+        {contentType ? (
+          <span className="ml-2 text-fg-subtle font-mono text-[11px]">{contentType}</span>
+        ) : null}
+        <span className="ml-auto flex items-center gap-2">
+          {loading ? (
+            <span className="text-[11px] text-fg-subtle" role="status">Loading…</span>
+          ) : null}
+          <button
+            type="button"
+            onClick={downloadFull}
+            disabled={loading || total === null}
+            className="px-2 py-1 rounded text-[11px] font-medium text-fg-muted hover:text-fg hover:bg-surface-hover disabled:text-fg-subtle disabled:cursor-not-allowed"
+            data-testid="download-full"
+          >
+            Download full
+          </button>
+        </span>
+      </div>
+      {error ? (
+        <div className="px-3 py-1 text-[11px] text-fg" style={{ color: 'var(--pc-status-error)' }}>
+          {error}
+        </div>
+      ) : null}
+      <div
+        ref={scrollRef}
+        onScroll={onScroll}
+        data-testid="streamed-body-scroll"
+        className="flex-1 overflow-auto"
+      >
+        <pre
+          className="p-3 text-xs font-mono whitespace-pre m-0"
+          style={{ color: 'var(--pc-code-text)' }}
+        >
+          {content}
+        </pre>
+      </div>
+    </div>
+  );
+}
+
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(2)} MB`;
 }
 
 function FormatToolbar({
