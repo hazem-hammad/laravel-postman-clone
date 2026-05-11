@@ -16,6 +16,7 @@ type State = {
   setOverride: (envId: string, name: string, value: string) => Promise<void>;
   clearOverride: (envId: string, name: string) => Promise<void>;
   setExtracted: (next: Record<string, unknown>) => void;
+  clearTransientOverride: (name: string) => void;
   clearTransientOverrides: () => void;
 };
 
@@ -65,6 +66,14 @@ export const useEnvironmentsStore = create<State>((set, get) => ({
         stringified[k] = typeof v === 'object' ? JSON.stringify(v) : String(v);
       }
       return { transientOverrides: stringified };
+    });
+  },
+
+  clearTransientOverride(name) {
+    set((s) => {
+      const next = { ...s.transientOverrides };
+      delete next[name];
+      return { transientOverrides: next };
     });
   },
 
