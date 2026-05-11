@@ -46,6 +46,19 @@ type State = {
    * itself adding/removing rules.
    */
   dismissedLintBanners: Record<string, number[]>;
+  /**
+   * v0.7.5 — Command palette open state. The palette is mounted at the
+   * app root and listens to this flag (plus its internal mode) to render
+   * the centered modal. Not persisted — opening should always start
+   * fresh, never resurrect from a previous tab.
+   */
+  commandPaletteOpen: boolean;
+  /**
+   * v0.7.5 — Help overlay open state. Lists every global hotkey + its
+   * description. Triggered by Cmd-/ (also discoverable via the "Open
+   * help" command in the palette). Not persisted for the same reason.
+   */
+  helpOverlayOpen: boolean;
 
   toggleSidebar: () => void;
   setRequestSubTab: (t: RequestSubTab) => void;
@@ -62,6 +75,10 @@ type State = {
   setCurlIncludeSecrets: (v: boolean) => void;
   dismissLintWarning: (collectionId: string, index: number) => void;
   isLintWarningDismissed: (collectionId: string, index: number) => boolean;
+  setCommandPaletteOpen: (open: boolean) => void;
+  toggleCommandPalette: () => void;
+  setHelpOverlayOpen: (open: boolean) => void;
+  toggleHelpOverlay: () => void;
 };
 
 export const useUiStore = create<State>()(
@@ -79,6 +96,8 @@ export const useUiStore = create<State>()(
       editorSortKeys: false,
       curlIncludeSecrets: false,
       dismissedLintBanners: {},
+      commandPaletteOpen: false,
+      helpOverlayOpen: false,
 
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setRequestSubTab: (t) => set({ requestSubTab: t }),
@@ -107,6 +126,13 @@ export const useUiStore = create<State>()(
       isLintWarningDismissed: (collectionId, index) =>
         (get().dismissedLintBanners[collectionId] ?? []).includes(index),
 
+      setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
+      toggleCommandPalette: () =>
+        set((s) => ({ commandPaletteOpen: !s.commandPaletteOpen })),
+      setHelpOverlayOpen: (open) => set({ helpOverlayOpen: open }),
+      toggleHelpOverlay: () =>
+        set((s) => ({ helpOverlayOpen: !s.helpOverlayOpen })),
+
       isExpanded: (id) => get().expandedTreeNodes.includes(id),
       setExpanded: (id, expanded) =>
         set((s) => {
@@ -119,6 +145,15 @@ export const useUiStore = create<State>()(
     {
       name: 'postman-clone-ui',
       version: 1,
+      // v0.7.5 — the command palette and help overlay are transient
+      // session UI; persisting them would resurrect the modal on every
+      // page load, which is jarring. Strip them out before write.
+      partialize: (s) => {
+        const { commandPaletteOpen: _a, helpOverlayOpen: _b, ...rest } = s;
+        void _a;
+        void _b;
+        return rest;
+      },
       // v0 (the original release) defaulted requestSubTab to 'params'.
       // The intended default is 'body' since that's what most users open
       // a request to look at first. One-time migration flips persisted

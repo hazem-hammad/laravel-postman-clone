@@ -14,9 +14,14 @@ import { useMetaStore } from '@/stores/meta-store';
 import { fetchBootstrap } from '@/api/bootstrap';
 import { useUrlSync } from '@/lib/use-url-sync';
 import { schedulePrewarm } from '@/lib/monaco-prewarm';
+import { useGlobalHotkeys } from '@/lib/use-global-hotkeys';
+import { CommandPalette } from '@/components/command-palette';
+import { HelpOverlay } from '@/components/help-overlay';
 
 export function App() {
   useUrlSync();
+  // v0.7.5 — keyboard-first command palette + Cmd-/ help overlay.
+  useGlobalHotkeys();
 
   // Warm the Monaco bundle on idle so the first body/response editor mount
   // is instant. Runs once per App mount; safe no-op when the browser lacks
@@ -81,6 +86,8 @@ export function App() {
       <StatusFooter />
       <EnvPanel />
       <ThemeEditor />
+      <CommandPalette />
+      <HelpOverlay />
     </div>
   );
 }

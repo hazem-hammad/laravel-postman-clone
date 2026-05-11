@@ -129,6 +129,20 @@ export function CollectionTree({
   const [runTarget, setRunTarget] = useState<RunModalTarget | null>(null);
   const q = filter.trim();
 
+  // v0.7.5 — the command palette can request a run modal via a custom
+  // event so it stays decoupled from the tree component's local state.
+  // Listening here means the modal still mounts at the tree level
+  // (same lifetime guarantees as the click-driven path).
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const detail = (e as CustomEvent<{ collectionId: string; label: string }>).detail;
+      if (!detail) return;
+      setRunTarget({ collectionId: detail.collectionId, label: detail.label });
+    };
+    window.addEventListener('postman-clone:open-run-modal', onOpen);
+    return () => window.removeEventListener('postman-clone:open-run-modal', onOpen);
+  }, []);
+
   // v0.7.2 — When the user has typed a query, switch from the recursive
   // tree to a flat fuzzy-matched list across all loaded collections.
   // Collections that haven't been expanded yet (and therefore aren't in

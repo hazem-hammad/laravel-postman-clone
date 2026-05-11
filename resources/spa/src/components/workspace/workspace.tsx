@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTabsStore } from '@/stores/tabs-store';
+import { registerActiveRequestSender } from '@/lib/use-global-hotkeys';
 import { useUiStore } from '@/stores/ui-store';
 import { useEnvironmentsStore } from '@/stores/environments-store';
 import { useHistoryStore } from '@/stores/history-store';
@@ -97,6 +98,23 @@ export function Workspace() {
       setSending(tab.id, false);
     }
   };
+
+  // v0.7.5 — expose the live `send()` to the global Cmd-Enter hotkey.
+  // We stash it in a ref so the registered callback always sees the
+  // latest closure (which captures the current tab's headers/body/auth)
+  // without re-registering on every keystroke. The cleanup clears the
+  // registry when no request tab is active so Cmd-Enter becomes a no-op
+  // instead of firing against a stale tab.
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  useEffect(() => {
+    if (!tab || tab.runSessionId != null) {
+      registerActiveRequestSender(null);
+      return;
+    }
+    registerActiveRequestSender(() => sendRef.current());
+    return () => registerActiveRequestSender(null);
+  }, [tab]);
 
   return (
     <main className="flex-1 flex flex-col h-full overflow-hidden bg-app text-fg">
