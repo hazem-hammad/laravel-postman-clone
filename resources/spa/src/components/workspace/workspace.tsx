@@ -10,6 +10,7 @@ import { EmptyState } from './empty-state';
 import { MethodUrlBar } from '../request-editor/method-url-bar';
 import { RequestEditor } from '../request-editor/request-editor';
 import { ResponseViewer } from '../response-viewer/response-viewer';
+import { RunReport } from '../runner/run-report';
 
 export function Workspace() {
   const tabs = useTabsStore((s) => s.tabs);
@@ -98,7 +99,13 @@ export function Workspace() {
   return (
     <main className="flex-1 flex flex-col h-full overflow-hidden bg-app text-fg">
       <TabsBar />
-      {tab === null ? <EmptyState /> : (
+      {tab === null ? (
+        <EmptyState />
+      ) : tab.runSessionId != null ? (
+        // v0.4.2 — run-report tab variant. No URL bar, no editor/viewer
+        // split; the report owns the full workspace area.
+        <RunReport sessionId={tab.runSessionId} />
+      ) : (
         <>
           {/* URL bar — always full workspace width, regardless of layout */}
           <MethodUrlBar tabId={tab.id} onSend={send} />

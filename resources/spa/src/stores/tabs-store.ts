@@ -7,6 +7,11 @@ export type Tab = {
   id: string;
   collectionId: string | null;
   requestId: string | null;
+  // v0.4.2 — non-null marks a "run report" tab. The workspace renders
+  // `<RunReport sessionId={...} />` instead of the request editor when
+  // this is set; `requestId`/`url`/etc. are left as empty strings for
+  // the run-report variant.
+  runSessionId?: number | null;
   name: string;
   method: string;
   url: string;
@@ -51,6 +56,7 @@ type State = {
    */
   recentlyClosedKeys: string[];
   openRequestTab: (input: OpenInput) => void;
+  openRunReportTab: (input: { runSessionId: number; name: string }) => void;
   closeTab: (id: string) => void;
   updateTab: (id: string, patch: Partial<Tab>) => void;
   setActive: (id: string) => void;
@@ -93,7 +99,44 @@ export const useTabsStore = create<State>()(
         set({
           tabs: [
             ...get().tabs,
-            { ...input, id, auth: null, assertions: [], subTab: 'body', lastResult: null, sending: false, dirty: false },
+            { ...input, id, runSessionId: null, auth: null, assertions: [], subTab: 'body', lastResult: null, sending: false, dirty: false },
+          ],
+          activeId: id,
+        });
+      },
+
+      openRunReportTab(input) {
+        // Reuse an existing report tab for the same session if open —
+        // matches the request-tab dedupe behavior so re-clicking the
+        // sidebar entry just refocuses.
+        const existing = get().tabs.find((t) => t.runSessionId === input.runSessionId);
+        if (existing) {
+          set({ activeId: existing.id });
+          return;
+        }
+        const id = newId();
+        set({
+          tabs: [
+            ...get().tabs,
+            {
+              id,
+              collectionId: null,
+              requestId: null,
+              runSessionId: input.runSessionId,
+              name: input.name,
+              method: 'RUN',
+              url: '',
+              headers: [],
+              params: [],
+              bodyMode: null,
+              body: null,
+              auth: null,
+              assertions: [],
+              subTab: 'body',
+              lastResult: null,
+              sending: false,
+              dirty: false,
+            },
           ],
           activeId: id,
         });
@@ -169,7 +212,7 @@ export const useTabsStore = create<State>()(
     }),
     {
       name: 'postman-clone-tabs',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => localStorage),
       // Don't persist transient runtime state — only what's needed to
       // restore the workspace shape. lastResult is too big and sending
@@ -203,6 +246,12 @@ export const useTabsStore = create<State>()(
           }
           if (version < 3) {
             tabs = tabs.map((t) => ({ ...t, assertions: Array.isArray(t.assertions) ? t.assertions : [] }));
+          }
+          // v3 → v4: tabs gained `runSessionId` for the v0.4.2 run-report
+          // tab type. Default existing tabs to null so the workspace
+          // renders the regular request editor for any pre-existing tab.
+          if (version < 4) {
+            tabs = tabs.map((t) => ({ ...t, runSessionId: t.runSessionId ?? null }));
           }
           return { ...p, tabs };
         }

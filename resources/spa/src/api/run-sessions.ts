@@ -38,6 +38,46 @@ export type RunSessionSummary = {
   skipped: number;
   started_at: string | null;
   ended_at: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+/**
+ * v0.4.2 — per-request row embedded in the `show` payload so the report
+ * UI renders without an N+1 round trip. `outcomes` mirrors the saved
+ * `assertions_json` blob produced by the executor; the report's row
+ * expander feeds it straight into the existing AssertionsPanel.
+ */
+export type RunSessionItem = {
+  run_id: number;
+  request_id: string | null;
+  request_name: string | null;
+  method: string;
+  url_raw: string;
+  url_resolved: string;
+  response_status: number | null;
+  response_headers: Record<string, string[]> | null;
+  response_body: string | null;
+  response_body_truncated: boolean;
+  request_payload: Record<string, unknown> | null;
+  timing_ms: number | null;
+  error_kind: string | null;
+  error_message: string | null;
+  ok: boolean;
+  outcomes: Array<{
+    id?: string;
+    matcher: string;
+    operator: string;
+    expected: unknown;
+    actual: unknown;
+    ok: boolean;
+    reason: string | null;
+  }>;
+  created_at: string | null;
+};
+
+export type RunSessionDetail = RunSessionSummary & {
+  items: RunSessionItem[];
 };
 
 export type RunSessionEvent =
@@ -88,7 +128,18 @@ export const abortRunSession = (id: number) =>
   request<{ status: string }>(`/run-sessions/${id}`, { method: 'DELETE' });
 
 export const getRunSession = (id: number) =>
-  request<RunSessionSummary>(`/run-sessions/${id}`);
+  request<RunSessionDetail>(`/run-sessions/${id}`);
+
+/**
+ * List recent sessions for the sidebar "Runs" section. The backend only
+ * exposes `show/store/stream/destroy` today (see routes/web.php — list is
+ * not yet wired), so the SPA piggybacks on the local zustand store for
+ * the list. This helper exists so future work can swap to a real
+ * `GET /run-sessions` without touching call sites.
+ */
+export const listRunSessions = async (): Promise<RunSessionSummary[]> => {
+  return [];
+};
 
 /**
  * Subscribe to a session's SSE stream. Returns the underlying EventSource

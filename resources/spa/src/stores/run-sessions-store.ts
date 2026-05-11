@@ -1,9 +1,11 @@
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
 import type {
   RequestFinishedPayload,
   RequestStartedPayload,
   RunSessionEvent,
   RunSessionResponse,
+  RunSessionSummary,
   SessionFinishedPayload,
 } from '@/api/run-sessions';
 import {
@@ -32,12 +34,26 @@ export type RunRow = {
   error_message?: string | null;
 };
 
+/**
+ * v0.4.2 — recent sessions list (sidebar). Persisted locally so closing
+ * the modal/reload doesn't blank the sidebar entry; trimmed to the most
+ * recent 50 to keep localStorage size bounded.
+ */
+export type RecentRunSession = Pick<
+  RunSessionSummary,
+  'id' | 'collection_id' | 'folder_id' | 'environment_id' | 'status' | 'total' | 'passed' | 'failed' | 'skipped'
+> & {
+  started_at: string;
+  ended_at: string | null;
+};
+
 type State = {
   activeId: number | null;
   status: 'idle' | 'running' | 'passed' | 'failed' | 'aborted';
   totals: { total: number; passed: number; failed: number; skipped: number };
   rows: RunRow[];
   source: EventSource | null;
+  recent: RecentRunSession[];
   start: (input: {
     collection_id: string;
     folder_id?: string | null;
@@ -52,57 +68,109 @@ type State = {
 
 const initialTotals = { total: 0, passed: 0, failed: 0, skipped: 0 };
 
-export const useRunSessionsStore = create<State>((set, get) => ({
-  activeId: null,
-  status: 'idle',
-  totals: { ...initialTotals },
-  rows: [],
-  source: null,
-
-  async start(input) {
-    get().reset();
-    const created = await createRunSession(input);
-    const source = streamRunSession(created.id, {
-      bail: input.bail ?? false,
-      filter: input.filter ?? null,
-      iterations: input.iterations ?? 1,
-      onEvent: (event) => handleEvent(event, set),
-      onError: () => {
-        // The browser will retry on its own; if the run has already
-        // finished, the server-side stream is gone — close the source
-        // so the UI doesn't spam reconnect attempts indefinitely.
-        const s = get();
-        if (s.status !== 'running') {
-          s.source?.close();
-          set({ source: null });
-        }
-      },
-    });
-    set({ activeId: created.id, status: 'running', source });
-    return created;
-  },
-
-  async abort() {
-    const id = get().activeId;
-    if (id === null) return;
-    await abortRunSession(id);
-    get().source?.close();
-    set({ status: 'aborted', source: null });
-  },
-
-  reset() {
-    get().source?.close();
-    set({
+export const useRunSessionsStore = create<State>()(
+  persist(
+    (set, get) => ({
       activeId: null,
       status: 'idle',
       totals: { ...initialTotals },
       rows: [],
       source: null,
-    });
-  },
-}));
+      recent: [],
 
-function handleEvent(event: RunSessionEvent, set: (partial: Partial<State> | ((s: State) => Partial<State>)) => void): void {
+      async start(input) {
+        // Preserve the persisted `recent` list across reset — only the
+        // transient in-flight slice should clear when we kick off a new
+        // run.
+        const recent = get().recent;
+        get().reset();
+        set({ recent });
+        const created = await createRunSession(input);
+        const startedAt = new Date().toISOString();
+        // Insert a placeholder row so the sidebar reflects the in-flight
+        // session immediately; the `session.finished` handler updates it
+        // in place with the terminal totals.
+        set({
+          recent: addRecent(recent, {
+            id: created.id,
+            collection_id: input.collection_id,
+            folder_id: input.folder_id ?? null,
+            environment_id: input.environment_id ?? null,
+            status: 'running',
+            total: 0,
+            passed: 0,
+            failed: 0,
+            skipped: 0,
+            started_at: startedAt,
+            ended_at: null,
+          }),
+        });
+        const source = streamRunSession(created.id, {
+          bail: input.bail ?? false,
+          filter: input.filter ?? null,
+          iterations: input.iterations ?? 1,
+          onEvent: (event) => handleEvent(event, set, get),
+          onError: () => {
+            // The browser will retry on its own; if the run has already
+            // finished, the server-side stream is gone — close the source
+            // so the UI doesn't spam reconnect attempts indefinitely.
+            const s = get();
+            if (s.status !== 'running') {
+              s.source?.close();
+              set({ source: null });
+            }
+          },
+        });
+        set({ activeId: created.id, status: 'running', source });
+        return created;
+      },
+
+      async abort() {
+        const id = get().activeId;
+        if (id === null) return;
+        await abortRunSession(id);
+        get().source?.close();
+        set((s) => ({
+          status: 'aborted',
+          source: null,
+          recent: s.recent.map((r) =>
+            r.id === id ? { ...r, status: 'aborted' as const, ended_at: new Date().toISOString() } : r,
+          ),
+        }));
+      },
+
+      reset() {
+        get().source?.close();
+        set({
+          activeId: null,
+          status: 'idle',
+          totals: { ...initialTotals },
+          rows: [],
+          source: null,
+        });
+      },
+    }),
+    {
+      name: 'postman-clone-run-sessions',
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      // Don't persist transient runtime state — only the `recent` list
+      // feeds the sidebar across reloads.
+      partialize: (s) => ({ recent: s.recent }),
+    }
+  )
+);
+
+function addRecent(list: RecentRunSession[], row: RecentRunSession): RecentRunSession[] {
+  const filtered = list.filter((r) => r.id !== row.id);
+  return [row, ...filtered].slice(0, 50);
+}
+
+function handleEvent(
+  event: RunSessionEvent,
+  set: (partial: Partial<State> | ((s: State) => Partial<State>)) => void,
+  get: () => State,
+): void {
   switch (event.type) {
     case 'request.started': {
       const payload = event.payload as RequestStartedPayload;
@@ -152,8 +220,13 @@ function handleEvent(event: RunSessionEvent, set: (partial: Partial<State> | ((s
     }
     case 'session.finished': {
       const payload = event.payload as SessionFinishedPayload;
+      const terminal = payload.status === 'passed'
+        ? 'passed'
+        : payload.status === 'aborted'
+        ? 'aborted'
+        : 'failed';
       set({
-        status: payload.status === 'passed' ? 'passed' : payload.status === 'aborted' ? 'aborted' : 'failed',
+        status: terminal,
         totals: {
           total: payload.total,
           passed: payload.passed,
@@ -161,6 +234,27 @@ function handleEvent(event: RunSessionEvent, set: (partial: Partial<State> | ((s
           skipped: payload.skipped,
         },
       });
+      // Mirror the terminal totals into the persisted recent-sessions
+      // list so the sidebar pass/fail badge reflects this run after the
+      // modal closes / a reload happens.
+      const id = get().activeId;
+      if (id !== null) {
+        set((s) => ({
+          recent: s.recent.map((r) =>
+            r.id === id
+              ? {
+                  ...r,
+                  status: terminal,
+                  total: payload.total,
+                  passed: payload.passed,
+                  failed: payload.failed,
+                  skipped: payload.skipped,
+                  ended_at: new Date().toISOString(),
+                }
+              : r,
+          ),
+        }));
+      }
       break;
     }
     default:

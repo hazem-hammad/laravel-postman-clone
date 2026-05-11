@@ -92,7 +92,61 @@ class RunSessionController extends Controller
         if ($session === null) {
             return response()->json(['message' => 'Not found'], 404);
         }
-        return response()->json($session->toArray());
+
+        // v0.4.2 — embed child Run records so the run-report SPA can
+        // render summary card + timing histogram + per-request rows in a
+        // single round trip. `outcomes` mirrors the saved evaluation
+        // payload (`assertions_json`) so the report's per-row expander
+        // reuses the v0.3 AssertionsPanel shape.
+        $items = $session->runs()
+            ->orderBy('id')
+            ->get()
+            ->map(function (\HazemHammad\PostmanClone\Models\Run $run): array {
+                $ok = $this->runIsOk($run);
+                return [
+                    'run_id' => $run->id,
+                    'request_id' => $run->request_id,
+                    'request_name' => $run->request_name,
+                    'method' => $run->method,
+                    'url_raw' => $run->url_raw,
+                    'url_resolved' => $run->url_resolved,
+                    'response_status' => $run->response_status,
+                    'response_headers' => $run->response_headers_json,
+                    'response_body' => $run->response_body,
+                    'response_body_truncated' => $run->response_body_truncated,
+                    'request_payload' => $run->request_payload_json,
+                    'timing_ms' => $run->timing_ms,
+                    'error_kind' => $run->error_kind,
+                    'error_message' => $run->error_message,
+                    'ok' => $ok,
+                    'outcomes' => $run->assertions_json ?? [],
+                    'created_at' => $run->created_at?->toIso8601String(),
+                ];
+            })
+            ->all();
+
+        return response()->json(array_merge($session->toArray(), [
+            'items' => $items,
+        ]));
+    }
+
+    /**
+     * A Run is "ok" if it succeeded transport-wise AND every saved
+     * assertion outcome passed. Mirrors `CollectionRunner::isOk` so the
+     * report UI groups pass/fail identically to the live runner.
+     */
+    private function runIsOk(\HazemHammad\PostmanClone\Models\Run $run): bool
+    {
+        if ($run->error_kind !== null) {
+            return false;
+        }
+        $outcomes = $run->assertions_json ?? [];
+        foreach ($outcomes as $outcome) {
+            if (is_array($outcome) && array_key_exists('ok', $outcome) && $outcome['ok'] === false) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public function destroy(int $id): JsonResponse
