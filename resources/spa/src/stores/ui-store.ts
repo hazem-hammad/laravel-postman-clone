@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 export type RequestSubTab = 'params' | 'headers' | 'body' | 'auth' | 'tests' | 'comments';
-export type ResponseSubTab = 'body' | 'headers';
+export type ResponseSubTab = 'body' | 'headers' | 'tests';
 export type ResponseBodyFormat = 'pretty' | 'raw' | 'preview';
 export type WorkspaceLayout = 'vertical' | 'horizontal';
 

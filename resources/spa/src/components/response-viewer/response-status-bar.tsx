@@ -37,37 +37,67 @@ export function ResponseStatusBar({ result }: { result: RunResult | null }) {
 
   if (result.error_kind) {
     return (
-      <div className="px-3 py-2 flex items-center gap-3 border-b text-xs"
-        style={{ background: 'var(--pc-status-error-bg)', borderBottomColor: 'var(--pc-status-error)' }}>
-        <span className="font-semibold" style={{ color: 'var(--pc-status-error)' }}>
-          {result.error_kind.toUpperCase()}
-        </span>
-        <span className="text-fg flex-1 truncate">{result.error_message}</span>
-        <span className="text-fg-muted">{result.timing_ms} ms</span>
-      </div>
+      <>
+        <div className="px-3 py-2 flex items-center gap-3 border-b text-xs"
+          style={{ background: 'var(--pc-status-error-bg)', borderBottomColor: 'var(--pc-status-error)' }}>
+          <span className="font-semibold" style={{ color: 'var(--pc-status-error)' }}>
+            {result.error_kind.toUpperCase()}
+          </span>
+          <span className="text-fg flex-1 truncate">{result.error_message}</span>
+          <span className="text-fg-muted">{result.timing_ms} ms</span>
+        </div>
+        <PassFailStrip result={result} />
+      </>
     );
   }
 
   const variant = statusVariant(result.status);
 
   return (
-    <div className="px-3 py-2 flex items-center gap-3 border-b border-line-subtle text-xs">
-      <span
-        className="inline-flex items-baseline gap-1.5 px-2 py-0.5 rounded font-semibold"
-        style={{ background: variant.bg, color: variant.fg }}
-      >
-        <span className="text-[13px] font-bold leading-none">{result.status ?? '—'}</span>
-        {variant.label ? <span className="text-[11px] leading-none">{variant.label}</span> : null}
+    <>
+      <div className="px-3 py-2 flex items-center gap-3 border-b border-line-subtle text-xs">
+        <span
+          className="inline-flex items-baseline gap-1.5 px-2 py-0.5 rounded font-semibold"
+          style={{ background: variant.bg, color: variant.fg }}
+        >
+          <span className="text-[13px] font-bold leading-none">{result.status ?? '—'}</span>
+          {variant.label ? <span className="text-[11px] leading-none">{variant.label}</span> : null}
+        </span>
+        <span className="text-fg-muted">
+          Time: <span className="text-status-success font-medium">{result.timing_ms} ms</span>
+        </span>
+        <span className="text-fg-muted">
+          Size: <span className="text-status-success font-medium">{formatSize(result.size_bytes)}</span>
+        </span>
+        {result.body_truncated ? (
+          <span className="text-status-warn text-[11px] ml-2">truncated at cap</span>
+        ) : null}
+      </div>
+      <PassFailStrip result={result} />
+    </>
+  );
+}
+
+function PassFailStrip({ result }: { result: RunResult }) {
+  if (!result.evaluation || result.evaluation.outcomes.length === 0) return null;
+  const passed = result.evaluation.passed;
+  const passing = result.evaluation.outcomes.filter((o) => o.ok).length;
+  const total = result.evaluation.outcomes.length;
+  return (
+    <div
+      data-pf-strip={passed ? 'pass' : 'fail'}
+      className="px-3 py-1.5 text-[11px] flex items-center gap-3 border-b border-line-subtle"
+      style={{
+        background: passed ? 'var(--pc-status-success-bg)' : 'var(--pc-status-error-bg)',
+        color: passed ? 'var(--pc-status-success)' : 'var(--pc-status-error)',
+      }}
+    >
+      <span className="font-semibold">
+        {passed ? '✓ All assertions pass' : '✗ One or more assertions failed'}
       </span>
-      <span className="text-fg-muted">
-        Time: <span className="text-status-success font-medium">{result.timing_ms} ms</span>
+      <span className="ml-auto opacity-80">
+        {passing}/{total} pass
       </span>
-      <span className="text-fg-muted">
-        Size: <span className="text-status-success font-medium">{formatSize(result.size_bytes)}</span>
-      </span>
-      {result.body_truncated ? (
-        <span className="text-status-warn text-[11px] ml-2">truncated at cap</span>
-      ) : null}
     </div>
   );
 }

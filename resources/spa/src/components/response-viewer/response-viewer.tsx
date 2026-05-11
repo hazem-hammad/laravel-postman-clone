@@ -3,6 +3,7 @@ import { useTabsStore } from '@/stores/tabs-store';
 import { useUiStore, type ResponseSubTab, type WorkspaceLayout } from '@/stores/ui-store';
 import { ResponseStatusBar } from './response-status-bar';
 import { ResponseBodyView } from './response-body-view';
+import { AssertionsPanel } from './assertions-panel';
 import { LayoutToggle } from '../workspace/layout-toggle';
 import { buildCurl } from '@/lib/build-curl';
 import type { RunResult } from '@/api/types';
@@ -10,6 +11,7 @@ import type { RunResult } from '@/api/types';
 const TABS: { id: ResponseSubTab; label: string }[] = [
   { id: 'body', label: 'Body' },
   { id: 'headers', label: 'Headers' },
+  { id: 'tests', label: 'Tests' },
 ];
 
 export function ResponseViewer({
@@ -26,6 +28,9 @@ export function ResponseViewer({
   const result = tab.lastResult;
 
   const headerCount = result ? Object.keys(result.headers ?? {}).length : 0;
+  const outcomes = result?.evaluation?.outcomes ?? [];
+  const passingCount = outcomes.filter((o) => o.ok).length;
+  const totalCount = outcomes.length;
 
   // In horizontal layout the divider becomes vertical (handled by RequestEditor's
   // border-r). Drop the border-t we'd use for the stacked layout.
@@ -56,6 +61,16 @@ export function ResponseViewer({
               {t.id === 'headers' && headerCount > 0 ? (
                 <span className="text-[10px] text-fg-subtle">({headerCount})</span>
               ) : null}
+              {t.id === 'tests' && totalCount > 0 ? (
+                <span
+                  className="text-[10px]"
+                  style={{
+                    color: passingCount === totalCount ? 'var(--pc-status-success)' : 'var(--pc-status-error)',
+                  }}
+                >
+                  ({passingCount}/{totalCount})
+                </span>
+              ) : null}
               {isActive ? (
                 <span className="absolute left-2 right-2 -bottom-px h-[2px] bg-accent rounded-t" aria-hidden />
               ) : null}
@@ -70,6 +85,7 @@ export function ResponseViewer({
       <div className="flex-1 overflow-auto flex flex-col min-h-0">
         {sub === 'body' && <ResponseBodyView result={result} />}
         {sub === 'headers' && <HeaderTable result={result} />}
+        {sub === 'tests' && <AssertionsPanel evaluation={result?.evaluation ?? null} />}
       </div>
     </section>
   );
