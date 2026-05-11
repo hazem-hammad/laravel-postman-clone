@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CollectionTree } from './collection-tree';
 import { HistoryList } from './history-list';
 import { RunsList } from './runs-list';
+import { ChainsList } from './chains-list';
 import { CollectionIssuesDialog } from '../comments/collection-issues-dialog';
 import { BundleImportDialog } from '../runs/bundle-import-dialog';
 
@@ -17,6 +18,9 @@ export function Sidebar() {
       <div className="flex-1 overflow-y-auto py-1">
         <Section title="Collections" defaultOpen>
           <CollectionTree onShowIssues={setIssuesFor} />
+        </Section>
+        <Section title="Chains">
+          <ChainsList />
         </Section>
         <Section title="Runs">
           <RunsList />

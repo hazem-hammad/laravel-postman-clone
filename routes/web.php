@@ -80,6 +80,10 @@ Route::group([
 
         // v0.6.6 — chain runner endpoint. Synchronous for v0.6; SSE
         // mirrors the run-sessions shape and is a follow-up.
+        // v0.6.2 — chain CRUD surface for the editor UI.
+        Route::get('/chains', [ChainController::class, 'index']);
+        Route::get('/chains/{id}', [ChainController::class, 'show'])->where('id', '[a-z0-9][a-z0-9_-]*');
+        Route::put('/chains/{id}', [ChainController::class, 'update'])->where('id', '[a-z0-9][a-z0-9_-]*');
         Route::post('/chains/{id}/run', [ChainController::class, 'run'])->where('id', '[a-z0-9][a-z0-9_-]*');
 
         Route::get('/history', [HistoryController::class, 'index']);
