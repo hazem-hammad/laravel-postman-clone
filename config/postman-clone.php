@@ -31,7 +31,17 @@ return [
     ],
 
     'storage' => [
-        'driver' => env('POSTMAN_CLONE_STORAGE', 'sqlite'),
+        // v0.4.6 — picks the StorageInterface implementation used by
+        // HistoryRecorder. `database` writes through to the Run model
+        // (the historical behaviour); `memory` keeps rows in-process,
+        // intended for CI runs that don't need persisted history.
+        'driver' => env('POSTMAN_CLONE_STORAGE_DRIVER', 'database'),
+
+        // Backing-store driver for the `database` mode above. `sqlite`
+        // (default) is the package's own file-backed connection; any
+        // other value falls through to the host app's default
+        // `database.connections.*` entry.
+        'connection_driver' => env('POSTMAN_CLONE_STORAGE', 'sqlite'),
         'connection' => null,
         'sqlite' => [
             'path' => storage_path('postman-clone/history.sqlite'),

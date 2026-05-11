@@ -2,14 +2,25 @@
 
 namespace HazemHammad\PostmanClone\Services\History;
 
-use Carbon\Carbon;
 use HazemHammad\PostmanClone\Models\Run;
 use HazemHammad\PostmanClone\Services\Execution\ResultDto;
+use HazemHammad\PostmanClone\Services\Storage\DatabaseStorage;
+use HazemHammad\PostmanClone\Services\Storage\StorageInterface;
 use HazemHammad\PostmanClone\Support\SecretMasker;
 
 class HistoryRecorder
 {
-    public function __construct(private readonly int $pruneEvery = 50) {}
+    private readonly StorageInterface $storage;
+
+    private int $writes = 0;
+
+    public function __construct(?StorageInterface $storage = null, private readonly int $pruneEvery = 50)
+    {
+        // Falling back to a fresh `DatabaseStorage` keeps the historical
+        // zero-arg constructor (`new HistoryRecorder()`) working for tests
+        // that pre-date the StorageInterface refactor.
+        $this->storage = $storage ?? new DatabaseStorage();
+    }
 
     /**
      * @param array<string, mixed> $rawPayload
@@ -42,7 +53,7 @@ class HistoryRecorder
             ? SecretMasker::maskArray($evaluationArray['extracted'], $secrets)
             : null;
 
-        $run = Run::create([
+        $id = $this->storage->writeRun([
             'collection_id' => $rawPayload['collection_id'] ?? null,
             'request_id' => $rawPayload['request_id'] ?? null,
             'request_name' => $rawPayload['request_name'] ?? null,
@@ -63,25 +74,23 @@ class HistoryRecorder
             'extracted_json' => $extractedJson,
         ]);
 
-        if ($run->id % $this->pruneEvery === 0) {
-            $this->prune();
+        $this->writes++;
+        if ($id % $this->pruneEvery === 0) {
+            $this->storage->prune(
+                (int) config('postman-clone.history.retain_max_rows', 5000),
+                (int) config('postman-clone.history.retain_days', 14),
+            );
         }
 
-        return $run;
-    }
-
-    protected function prune(): void
-    {
-        $maxRows = (int) config('postman-clone.history.retain_max_rows', 5000);
-        $maxDays = (int) config('postman-clone.history.retain_days', 14);
-
-        Run::where('created_at', '<', Carbon::now()->subDays($maxDays))->delete();
-
-        $count = Run::count();
-        if ($count > $maxRows) {
-            $toDelete = $count - $maxRows;
-            $ids = Run::orderBy('created_at', 'asc')->orderBy('id', 'asc')->limit($toDelete)->pluck('id');
-            Run::whereIn('id', $ids)->delete();
-        }
+        // The recorder still hands back a `Run` model — callers (e.g. the
+        // request-runner controller) read the id off it. With `MemoryStorage`
+        // the row is never persisted, so we hydrate a non-existing instance
+        // off the same data; only `id` is read off this return value.
+        $run = new Run();
+        $run->id = $id;
+        $run->exists = $this->storage instanceof DatabaseStorage;
+        return $this->storage instanceof DatabaseStorage
+            ? (Run::find($id) ?? $run)
+            : $run;
     }
 }

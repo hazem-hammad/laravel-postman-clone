@@ -6,6 +6,9 @@ use GuzzleHttp\Client;
 use HazemHammad\PostmanClone\Console\InstallCommand;
 use HazemHammad\PostmanClone\Http\Middleware\EnsureGithubAuthenticated;
 use HazemHammad\PostmanClone\Http\Middleware\EnsurePackageEnabled;
+use HazemHammad\PostmanClone\Services\Storage\DatabaseStorage;
+use HazemHammad\PostmanClone\Services\Storage\MemoryStorage;
+use HazemHammad\PostmanClone\Services\Storage\StorageInterface;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +21,16 @@ class PostmanCloneServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__ . '/../config/postman-clone.php', 'postman-clone');
         $this->app->singleton(Client::class, fn () => new Client());
+
+        // v0.4.6 — bind the run-history storage abstraction. `memory` is the
+        // CI driver; everything else falls through to the SQLite/external-DB
+        // path that the SPA has used since v0.1.
+        $this->app->singleton(StorageInterface::class, function () {
+            $driver = config('postman-clone.storage.driver', 'database');
+            return $driver === 'memory'
+                ? new MemoryStorage()
+                : new DatabaseStorage();
+        });
     }
 
     public function boot(Router $router): void
@@ -46,7 +59,11 @@ class PostmanCloneServiceProvider extends ServiceProvider
 
     protected function registerStorageConnection(): void
     {
-        $driver = config('postman-clone.storage.driver', 'sqlite');
+        // Note: `storage.driver` selects the StorageInterface impl
+        // (database vs memory). `storage.connection_driver` picks the
+        // backing-store driver (sqlite vs. an external connection)
+        // that the database impl writes through to.
+        $driver = config('postman-clone.storage.connection_driver', 'sqlite');
 
         if ($driver === 'sqlite') {
             $path = config('postman-clone.storage.sqlite.path');

@@ -17,7 +17,8 @@ abstract class TestCase extends Orchestra
     protected function defineEnvironment($app): void
     {
         $app['config']->set('app.env', 'local');
-        $app['config']->set('postman-clone.storage.driver', 'sqlite');
+        $app['config']->set('postman-clone.storage.driver', 'database');
+        $app['config']->set('postman-clone.storage.connection_driver', 'sqlite');
         $app['config']->set('postman-clone.storage.sqlite.path', ':memory:');
         $app['config']->set('session.driver', 'array');
     }
