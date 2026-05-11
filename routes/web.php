@@ -14,6 +14,7 @@ use HazemHammad\PostmanClone\Http\Controllers\MeController;
 use HazemHammad\PostmanClone\Http\Controllers\RequestRunnerController;
 use HazemHammad\PostmanClone\Http\Controllers\RunPermalinkController;
 use HazemHammad\PostmanClone\Http\Controllers\RunSessionController;
+use HazemHammad\PostmanClone\Http\Controllers\SnippetController;
 use Illuminate\Support\Facades\Route;
 
 $prefix = config('postman-clone.route.prefix', 'postman');
@@ -62,6 +63,7 @@ Route::group([
         Route::post('/runs', [RequestRunnerController::class, 'store']);
         Route::post('/preview', [RequestRunnerController::class, 'preview']);
         Route::post('/run/curl', [CurlController::class, 'render']);
+        Route::post('/run/snippet', [SnippetController::class, 'render']);
         Route::post('/requests/postman-fragment', [FragmentController::class, 'store']);
 
         Route::post('/assertions/from-sample', [AssertionsController::class, 'fromSample']);

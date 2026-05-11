@@ -8,6 +8,7 @@ import { SaveAsExpectedDialog } from './save-as-expected-dialog';
 import { LayoutToggle } from '../workspace/layout-toggle';
 import { buildCurl, buildCurlFromServer } from '@/lib/build-curl';
 import { buildPostmanFragmentFromServer } from '@/lib/build-postman-fragment';
+import { buildSnippetFromServer, SNIPPET_LANGUAGES, type SnippetLanguageId } from '@/lib/build-snippet';
 import type { RunResult } from '@/api/types';
 
 const TABS: { id: ResponseSubTab; label: string }[] = [
@@ -104,6 +105,8 @@ function CopyMenu({ tabId }: { tabId: string }) {
   // once per session than have a teammate paste an `Authorization: Bearer
   // sk-real-key` into Slack by reflex.
   const [secretsAcknowledged, setSecretsAcknowledged] = useState(false);
+  // Snippet sub-menu: closed by default — only one extra click to expand.
+  const [snippetOpen, setSnippetOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -211,6 +214,58 @@ function CopyMenu({ tabId }: { tabId: string }) {
               Pastes real tokens. Use only when sharing with trusted teammates.
             </span>
           </button>
+          <div className="border-t border-line-subtle">
+            <button
+              type="button"
+              onClick={() => setSnippetOpen((v) => !v)}
+              data-testid="copy-snippet-toggle"
+              aria-expanded={snippetOpen}
+              className="w-full text-left px-3 py-2 text-xs hover:bg-surface-hover text-fg flex items-center justify-between"
+            >
+              <span className="flex flex-col gap-0.5">
+                <span className="font-medium">Copy as snippet</span>
+                <span className="text-[10px] text-fg-subtle">
+                  Runnable code for PHP / JS / Python — resolves variables and masks secrets.
+                </span>
+              </span>
+              <span
+                className="text-[10px] text-fg-subtle transition-transform"
+                style={{ transform: snippetOpen ? 'rotate(90deg)' : 'none' }}
+                aria-hidden
+              >
+                ▸
+              </span>
+            </button>
+            {snippetOpen
+              ? SNIPPET_LANGUAGES.map((lang) => (
+                  <button
+                    key={lang.id}
+                    type="button"
+                    data-testid={`copy-snippet-${lang.id}`}
+                    onClick={async () => {
+                      try {
+                        const snippet = await buildSnippetFromServer(
+                          tab,
+                          lang.id as SnippetLanguageId,
+                          { includeSecrets: false },
+                        );
+                        await copy(snippet, `${lang.label} snippet copied`);
+                      } catch {
+                        // No offline fallback — generators live server-side
+                        // so the secret-masking + variable-resolution stays
+                        // in one place. Surface a transient failure.
+                        setCopiedLabel('Snippet failed');
+                        setTimeout(() => setCopiedLabel(null), 1500);
+                        setOpen(false);
+                      }
+                    }}
+                    className="w-full text-left pl-7 pr-3 py-1.5 text-xs hover:bg-surface-hover text-fg"
+                  >
+                    {lang.label}
+                  </button>
+                ))
+              : null}
+          </div>
           <button
             onClick={async () => {
               try {
