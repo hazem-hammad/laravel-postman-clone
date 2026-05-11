@@ -136,7 +136,13 @@ export function RunModal({ target, onClose }: { target: RunModalTarget; onClose:
             </div>
           </div>
         ) : (
-          <div className="flex flex-col flex-1 overflow-hidden">
+          <div
+            className="flex flex-col flex-1 overflow-hidden"
+            role="region"
+            aria-label="Run progress"
+            aria-live="polite"
+            aria-atomic="false"
+          >
             <div className="px-4 py-2 border-b border-line-subtle text-xs flex items-center gap-3">
               <Badge status={status} />
               <span>

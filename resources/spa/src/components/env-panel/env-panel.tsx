@@ -65,10 +65,12 @@ function EnvEditor({
       <table className="w-full text-sm">
         <thead className="text-[10px] text-fg-subtle text-left uppercase tracking-wide">
           <tr className="border-b border-line-subtle">
-            <th className="px-2 py-1.5 font-medium">Name</th>
-            <th className="px-2 py-1.5 font-medium">Value</th>
-            <th className="px-2 py-1.5 font-medium w-20">Source</th>
-            <th className="px-2 py-1.5 w-8"></th>
+            <th scope="col" className="px-2 py-1.5 font-medium">Name</th>
+            <th scope="col" className="px-2 py-1.5 font-medium">Value</th>
+            <th scope="col" className="px-2 py-1.5 font-medium w-20">Source</th>
+            <th scope="col" className="px-2 py-1.5 w-8">
+              <span className="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -136,6 +138,7 @@ function VariableRow({
       <td className="px-2 py-1.5">
         <input
           ref={inputRef}
+          aria-label={`Value for ${v.name}`}
           className="w-full bg-transparent border-0 outline-none px-1 py-1 rounded focus:bg-surface-2 font-mono text-xs text-fg placeholder:text-fg-subtle"
           value={draft ?? display}
           onChange={(e) => setDraft(e.target.value)}
@@ -161,6 +164,7 @@ function VariableRow({
             onClick={() => clearOverride(envId, v.name)}
             className="text-fg-subtle hover:text-status-error"
             title="Reset to config default"
+            aria-label={`Reset ${v.name} to config default`}
           >↺</button>
         ) : null}
       </td>

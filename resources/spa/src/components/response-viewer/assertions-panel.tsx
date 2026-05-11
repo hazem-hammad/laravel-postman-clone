@@ -8,11 +8,11 @@ export function AssertionsPanel({ evaluation }: { evaluation: EvaluationResult |
     <table className="w-full text-xs">
       <thead className="text-[10px] uppercase tracking-wide text-fg-subtle bg-surface-2">
         <tr>
-          <th className="px-3 py-1.5 text-left w-12">Pass</th>
-          <th className="px-3 py-1.5 text-left w-32">Matcher</th>
-          <th className="px-3 py-1.5 text-left w-32">Operator</th>
-          <th className="px-3 py-1.5 text-left">Expected</th>
-          <th className="px-3 py-1.5 text-left">Actual / reason</th>
+          <th scope="col" className="px-3 py-1.5 text-left w-12">Pass</th>
+          <th scope="col" className="px-3 py-1.5 text-left w-32">Matcher</th>
+          <th scope="col" className="px-3 py-1.5 text-left w-32">Operator</th>
+          <th scope="col" className="px-3 py-1.5 text-left">Expected</th>
+          <th scope="col" className="px-3 py-1.5 text-left">Actual / reason</th>
         </tr>
       </thead>
       <tbody>

@@ -23,10 +23,14 @@ export function KeyValueTable({ rows, onChange, placeholder }: Props) {
     <table className="w-full text-sm">
       <thead className="text-[10px] text-fg-subtle text-left uppercase tracking-wide bg-surface-2">
         <tr>
-          <th className="w-8"></th>
-          <th className="px-2 py-1.5 font-medium">Key</th>
-          <th className="px-2 py-1.5 font-medium">Value</th>
-          <th className="w-8"></th>
+          <th scope="col" className="w-8">
+            <span className="sr-only">Enabled</span>
+          </th>
+          <th scope="col" className="px-2 py-1.5 font-medium">Key</th>
+          <th scope="col" className="px-2 py-1.5 font-medium">Value</th>
+          <th scope="col" className="w-8">
+            <span className="sr-only">Remove</span>
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -46,6 +50,7 @@ export function KeyValueTable({ rows, onChange, placeholder }: Props) {
                     checked={!row.disabled}
                     onChange={(e) => update(i, { disabled: !e.target.checked })}
                     className="accent-accent"
+                    aria-label={`Enable ${placeholder} row ${i + 1}`}
                   />
                 ) : null}
               </td>

@@ -374,8 +374,8 @@ function HeaderTable({ result }: { result: RunResult | null }) {
     <table className="w-full text-xs font-mono">
       <thead className="text-[10px] uppercase tracking-wide text-fg-subtle bg-surface-2">
         <tr>
-          <th className="px-3 py-1.5 text-left font-medium w-1/3">Key</th>
-          <th className="px-3 py-1.5 text-left font-medium">Value</th>
+          <th scope="col" className="px-3 py-1.5 text-left font-medium w-1/3">Key</th>
+          <th scope="col" className="px-3 py-1.5 text-left font-medium">Value</th>
         </tr>
       </thead>
       <tbody>
