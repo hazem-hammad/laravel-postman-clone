@@ -15,6 +15,31 @@ class AssertionEvaluator
         $extracted = [];
 
         foreach ($assertions as $def) {
+            // JSON Schema validation is its own thing — the matcher's "expected"
+            // value is the schema itself, not something to compare against, so we
+            // skip the operator path entirely.
+            if ($def->matcher === 'body.schema') {
+                [$ok, $reason] = JsonSchemaEvaluator::validate($resolvedBody, (string) $def->expected);
+                // Surface the failing data path (everything before the ": ") in
+                // `actual` so the UI can highlight it; `null` on success.
+                $actualPath = null;
+                if (! $ok && $reason !== null) {
+                    $colon = strpos($reason, ': ');
+                    $actualPath = $colon === false ? null : substr($reason, 0, $colon);
+                }
+                $outcomes[] = new AssertionOutcome(
+                    id: $def->id,
+                    matcher: $def->matcher,
+                    operator: $def->operator,
+                    expected: $def->expected,
+                    actual: $actualPath,
+                    ok: $ok,
+                    reason: $reason,
+                );
+
+                continue;
+            }
+
             $actual = $this->extractActual($result, $def, $resolvedBody);
             [$ok, $reason] = MatcherLibrary::apply($def->operator, $actual, $def->expected);
 
@@ -46,7 +71,7 @@ class AssertionEvaluator
                 $resolvedBody === '' ? null : json_decode($resolvedBody, true),
                 isset($def->targetMeta['path']) ? (string) $def->targetMeta['path'] : '$',
             ),
-            // 'body.schema' lands in Task 4 (v0.3.2).
+            // 'body.schema' is handled before extractActual is called.
             // 'extract' lands in Task 6 (v0.3.6).
             default => throw new \LogicException("Matcher '{$def->matcher}' not yet supported"),
         };
