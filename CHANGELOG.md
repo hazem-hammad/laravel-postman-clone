@@ -5,22 +5,90 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-05-11
+
+Runner & CI milestone — collections run from the UI sidebar or
+`php artisan postman-clone:run` in CI. Server-side `CollectionRunner` reuses
+v0.2's executor and v0.3's evaluator so UI/CLI/chain runs share one
+evaluation path. Reports compatible with GitHub Actions, GitLab CI, and
+Bitbucket Pipelines test viewers.
+
 ### Added
 
-- **v0.4.6 — Memory storage driver.** New `StorageInterface` abstraction over the
-  run-record writer. `MemoryStorage` is array-backed and skips disk entirely;
-  default `DatabaseStorage` wraps the existing `Run::create` path. Toggle via
-  `POSTMAN_CLONE_STORAGE_DRIVER=memory`. Intended for CI pipelines that just
-  want pass/fail signal without persisted history. (`99f9702`)
+- **v0.4.6 — Memory storage driver.** New `StorageInterface` abstraction
+  over the run-record writer. `MemoryStorage` is array-backed and skips
+  disk; default `DatabaseStorage` wraps `Run::create`. Toggle via
+  `POSTMAN_CLONE_STORAGE_DRIVER=memory`. (`99f9702`, doc `b3d57bf`)
+- **v0.4.1 — Folder/collection runner with live SSE progress.** Right-click
+  a folder in the sidebar → "Run". New `RunSession` aggregate persists
+  totals + status. `CollectionRunner` reuses `RequestExecutor` and
+  `AssertionEvaluator` — no duplicated evaluation. Progress streams over
+  `text/event-stream` with a 1 MB buffer cap + `event: lag` frames.
+  Tag-filter throws `RuntimeException` (and 422) instead of silently
+  matching nothing. (`28a9b35`, `6a9fb76`)
+- **v0.4.2 — Run report UI + timing histogram.** New "Runs" sidebar
+  section lists past sessions. Clicking opens a workspace tab with a
+  summary card, p50/p95/p99 timing histogram (pure SVG, no deps), and
+  per-request expandable rows showing full request/response/headers and
+  per-assertion outcomes. Failed-only filter. (`44ee593`)
+- **v0.4.4 — JUnit XML reporter.** Compatible with GitHub Actions +
+  GitLab CI + Bitbucket Pipelines parsers. Uses `XMLWriter` for safe
+  encoding; distinguishes `<failure>` (assertion miss) from `<error>`
+  (transport miss). CDATA-safe against embedded `]]>`. (`be9769c`)
+- **v0.4.5 — JSON reporter.** Documented schema at
+  `docs/specs/2026-05-11-run-report-schema.md`. Stable key order,
+  ISO 8601 UTC timestamps, trailing newline. (`adbac5d`)
+- **v0.4.3 — `php artisan postman-clone:run` artisan command.** Flags:
+  `--env`, `--report=junit:./report.xml,json:./report.json` (repeatable),
+  `--bail`, `--filter=name:auth`. Exit codes 0 (pass), 1 (fail),
+  2 (infrastructure). Auto-defaults `storage.driver=memory` unless
+  `--persist` is passed. Progress line per request. (`4c46821`)
+- **v0.4.7 — Iterations + CSV/JSON data file.** `--data=path.csv`
+  parses CSV (with embedded commas, CRLF, quoted strings, empty-row
+  warnings) or JSON arrays. Each row drives one iteration of every
+  matching request; data-row values overlay env vars per iteration.
+  `--iterations=N` for plain repetition without a data file. Per-run
+  `iteration` index persisted for traceability. (`af7f497`)
+- **v0.4.8 — CI recipes.** Copy-pasteable workflows for GitHub Actions,
+  GitLab CI, and Bitbucket Pipelines under `docs/ci/`. Walk-through at
+  `docs/recipes/run-collection-in-ci.md`. README "Running in CI"
+  section links to all three. (`ca71272`)
 
 ### Changed
 
-- **Config key clarification.** `config('postman-clone.storage.driver')` now
-  selects the writer abstraction (`database` | `memory`). The previous role of
-  that key (selecting the backing connection) moved to `storage.connection_driver`.
-  Env var `POSTMAN_CLONE_STORAGE` keeps working unchanged for the connection
-  selection — only the internal config key name changed. New env var
+- **Config key clarification.** `config('postman-clone.storage.driver')`
+  now selects the writer abstraction (`database` | `memory`). The
+  previous role of that key (selecting the backing connection) moved
+  to `storage.connection_driver`. Env var `POSTMAN_CLONE_STORAGE` keeps
+  working for the connection selection. New env var
   `POSTMAN_CLONE_STORAGE_DRIVER` controls the writer abstraction.
+- `HistoryRecorder` is now constructor-injected with `StorageInterface`.
+  The `Run::create` + prune logic moved into `DatabaseStorage`.
+- `Run` table gained `run_session_id` (nullable) so each Run aggregates
+  under a `RunSession`.
+
+### Deferred follow-ups
+
+Filed under `## v0.4 follow-ups` in `docs/backlog.md`:
+
+- **v0.4.f1** — Async `RequestExecutor` for true abort (current poll-
+  between-requests can't interrupt mid-request).
+- **v0.4.f2** — Data-file picker UI in the SPA run modal (CLI ships
+  Task 7; SPA picker deferred).
+- **v0.4.f3** — Surface CSV row warnings in `postman-clone:run` output
+  (currently swallowed).
+- **v0.4.f4** — Typed `UnsupportedFilterException` (replacing
+  message-prefix catch).
+
+### Tests
+
+- PHP: 270 passing (was 217 in v0.3; +53 new across storage drivers,
+  runner, reporters, artisan command, iteration data, SSE controller,
+  endpoint show).
+- SPA: 155 passing (was 142 in v0.3; +13 new across runner modal, run
+  report, timing histogram, runs list, run-sessions store).
+- 2 baseline `DogfoodTicketScapeCollectionTest` failures unchanged.
+- PHPStan level 5: 0 errors.
 
 ## [0.3.0] — 2026-05-11
 
@@ -242,7 +310,8 @@ it leaves your machine."
   KeyValueTable component.
 - PHPStan level 5 with Larastan — 0 errors.
 
+[0.4.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.4.0
 [0.3.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.3.0
 [0.2.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.2.0
 [0.1.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.1.0
-[Unreleased]: https://github.com/hazem-hammad/postman-clone/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/hazem-hammad/postman-clone/compare/v0.4.0...HEAD
