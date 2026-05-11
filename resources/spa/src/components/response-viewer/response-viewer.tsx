@@ -4,6 +4,7 @@ import { useUiStore, type ResponseSubTab, type WorkspaceLayout } from '@/stores/
 import { ResponseStatusBar } from './response-status-bar';
 import { ResponseBodyView } from './response-body-view';
 import { AssertionsPanel } from './assertions-panel';
+import { SaveAsExpectedDialog } from './save-as-expected-dialog';
 import { LayoutToggle } from '../workspace/layout-toggle';
 import { buildCurl } from '@/lib/build-curl';
 import type { RunResult } from '@/api/types';
@@ -78,6 +79,7 @@ export function ResponseViewer({
           );
         })}
         <div className="ml-auto flex items-center gap-1">
+          <SaveAsExpectedButton tabId={tabId} />
           <CopyMenu tabId={tabId} />
           <LayoutToggle />
         </div>
@@ -186,6 +188,53 @@ function Caret() {
   return (
     <svg viewBox="0 0 16 16" width="9" height="9" aria-hidden>
       <path fill="currentColor" d="M4 6l4 4 4-4z" />
+    </svg>
+  );
+}
+
+/**
+ * Trigger for the "save as expected sample" dialog. Hidden when there's
+ * no response body to infer a schema from — the v0.3.5 flow only makes
+ * sense after a successful run produced a body.
+ */
+function SaveAsExpectedButton({ tabId }: { tabId: string }) {
+  const tab = useTabsStore((s) => s.tabs.find((t) => t.id === tabId));
+  const [open, setOpen] = useState(false);
+  if (!tab) return null;
+  const body = tab.lastResult?.body;
+  const hasBody = typeof body === 'string' && body !== '';
+  if (!hasBody) return null;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        title="Generate JSON Schema + default matchers from this response"
+        className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium text-fg-muted hover:text-fg hover:bg-surface-hover"
+      >
+        <SaveIcon />
+        Save as expected
+      </button>
+      {open ? (
+        <SaveAsExpectedDialog
+          tabId={tabId}
+          responseBody={body as string}
+          responseStatus={tab.lastResult?.status ?? 0}
+          timingMs={tab.lastResult?.timing_ms ?? 0}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function SaveIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden>
+      <path
+        fill="currentColor"
+        d="M2 2.75A1.75 1.75 0 0 1 3.75 1h7.836c.464 0 .909.184 1.237.513l1.664 1.664c.329.328.513.773.513 1.237V13.25A1.75 1.75 0 0 1 13.25 15h-1.5a.75.75 0 0 1-.75-.75v-3.5a.25.25 0 0 0-.25-.25h-5.5a.25.25 0 0 0-.25.25v3.5a.75.75 0 0 1-.75.75h-1.5A1.75 1.75 0 0 1 2 13.25zM10.5 8.5h-5a1.75 1.75 0 0 0-1.75 1.75v3.25h.5v-3a.75.75 0 0 1 .75-.75h6a.75.75 0 0 1 .75.75v3h.5v-3.25A1.75 1.75 0 0 0 10.5 8.5z"
+      />
     </svg>
   );
 }

@@ -1,6 +1,7 @@
 <?php
 
 use HazemHammad\PostmanClone\Http\Controllers\AppController;
+use HazemHammad\PostmanClone\Http\Controllers\AssertionsController;
 use HazemHammad\PostmanClone\Http\Controllers\AuthController;
 use HazemHammad\PostmanClone\Http\Controllers\BootstrapController;
 use HazemHammad\PostmanClone\Http\Controllers\CollectionsController;
@@ -56,6 +57,8 @@ Route::group([
 
         Route::post('/runs', [RequestRunnerController::class, 'store']);
         Route::post('/preview', [RequestRunnerController::class, 'preview']);
+
+        Route::post('/assertions/from-sample', [AssertionsController::class, 'fromSample']);
 
         Route::get('/history', [HistoryController::class, 'index']);
         Route::get('/runs/{id}', [HistoryController::class, 'show']);
