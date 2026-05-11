@@ -4,6 +4,7 @@ namespace HazemHammad\PostmanClone;
 
 use GuzzleHttp\Client;
 use HazemHammad\PostmanClone\Console\InstallCommand;
+use HazemHammad\PostmanClone\Console\RunCommand;
 use HazemHammad\PostmanClone\Http\Middleware\EnsureGithubAuthenticated;
 use HazemHammad\PostmanClone\Http\Middleware\EnsurePackageEnabled;
 use HazemHammad\PostmanClone\Services\Storage\DatabaseStorage;
@@ -53,6 +54,7 @@ class PostmanCloneServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([
                 InstallCommand::class,
+                RunCommand::class,
             ]);
         }
     }
