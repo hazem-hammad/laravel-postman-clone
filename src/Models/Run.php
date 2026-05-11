@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * @property int $id
+ * @property ?int $run_session_id
  * @property ?string $collection_id
  * @property ?string $request_id
  * @property ?string $request_name
@@ -37,6 +38,7 @@ class Run extends Model
     protected $guarded = [];
 
     protected $casts = [
+        'run_session_id' => 'int',
         'request_payload_json' => 'array',
         'response_headers_json' => 'array',
         'response_body_truncated' => 'bool',

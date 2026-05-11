@@ -1,0 +1,52 @@
+{
+    "info": {
+        "_postman_id": "runner-coll-1",
+        "name": "Runner Fixture",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [],
+    "item": [
+        {
+            "_postman_id": "req-a",
+            "name": "Smoke A",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": { "raw": "https://api.example.com/a", "host": ["https://api.example.com"], "path": ["a"] }
+            },
+            "postman_clone": {
+                "assertions": [
+                    { "id": "a1", "matcher": "status", "operator": "equals", "expected": 200 }
+                ]
+            }
+        },
+        {
+            "_postman_id": "req-b",
+            "name": "Regression B",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": { "raw": "https://api.example.com/b", "host": ["https://api.example.com"], "path": ["b"] }
+            },
+            "postman_clone": {
+                "assertions": [
+                    { "id": "b1", "matcher": "status", "operator": "equals", "expected": 200 }
+                ]
+            }
+        },
+        {
+            "_postman_id": "req-c",
+            "name": "Smoke C",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": { "raw": "https://api.example.com/c", "host": ["https://api.example.com"], "path": ["c"] }
+            },
+            "postman_clone": {
+                "assertions": [
+                    { "id": "c1", "matcher": "status", "operator": "equals", "expected": 200 }
+                ]
+            }
+        }
+    ]
+}

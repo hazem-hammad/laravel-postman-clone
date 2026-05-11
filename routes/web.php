@@ -10,6 +10,7 @@ use HazemHammad\PostmanClone\Http\Controllers\HistoryController;
 use HazemHammad\PostmanClone\Http\Controllers\IssuesController;
 use HazemHammad\PostmanClone\Http\Controllers\MeController;
 use HazemHammad\PostmanClone\Http\Controllers\RequestRunnerController;
+use HazemHammad\PostmanClone\Http\Controllers\RunSessionController;
 use Illuminate\Support\Facades\Route;
 
 $prefix = config('postman-clone.route.prefix', 'postman');
@@ -60,6 +61,12 @@ Route::group([
 
         Route::post('/assertions/from-sample', [AssertionsController::class, 'fromSample']);
         Route::post('/assertions/evaluate', [AssertionsController::class, 'evaluate']);
+
+        // v0.4.1 — collection/folder runner with live SSE progress.
+        Route::post('/run-sessions', [RunSessionController::class, 'store']);
+        Route::get('/run-sessions/{id}', [RunSessionController::class, 'show'])->whereNumber('id');
+        Route::get('/run-sessions/{id}/stream', [RunSessionController::class, 'stream'])->whereNumber('id');
+        Route::delete('/run-sessions/{id}', [RunSessionController::class, 'destroy'])->whereNumber('id');
 
         Route::get('/history', [HistoryController::class, 'index']);
         Route::get('/runs/{id}', [HistoryController::class, 'show']);

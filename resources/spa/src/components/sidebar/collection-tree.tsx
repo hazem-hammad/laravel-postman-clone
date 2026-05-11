@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useCollectionsStore } from '@/stores/collections-store';
 import { useLinkedIssuesStore } from '@/stores/linked-issues-store';
@@ -7,6 +7,7 @@ import { useUiStore } from '@/stores/ui-store';
 import { applyOverride } from '@/stores/overrides-store';
 import { methodTextClass } from '@/lib/method-style';
 import type { CollectionEntry, FolderNode, RequestNode, TreeNode } from '@/api/types';
+import { RunModal, type RunModalTarget } from '@/components/runner/run-modal';
 
 export function CollectionTree({
   onShowIssues,
@@ -15,6 +16,10 @@ export function CollectionTree({
 }) {
   const entries = useCollectionsStore((s) => s.entries);
   const [filter, setFilter] = useState('');
+  // v0.4.1 — `runTarget` non-null mounts the RunModal at the tree level
+  // (rather than per-node) so the modal isn't unmounted when the user
+  // collapses the originating tree branch mid-run.
+  const [runTarget, setRunTarget] = useState<RunModalTarget | null>(null);
   const q = filter.trim().toLowerCase();
 
   if (entries.length === 0) {
@@ -48,10 +53,73 @@ export function CollectionTree({
       </div>
       <ul>
         {entries.map((e) => (
-          <CollectionNode key={e.id} entry={e} filter={q} onShowIssues={onShowIssues} />
+          <CollectionNode
+            key={e.id}
+            entry={e}
+            filter={q}
+            onShowIssues={onShowIssues}
+            onRun={setRunTarget}
+          />
         ))}
       </ul>
+      {runTarget ? <RunModal target={runTarget} onClose={() => setRunTarget(null)} /> : null}
     </div>
+  );
+}
+
+type RunHandler = (target: RunModalTarget) => void;
+
+/**
+ * Small floating menu rendered at viewport coordinates. Used by both the
+ * collection and folder nodes for the right-click "Run" action. Auto-
+ * dismisses on outside-click / Escape.
+ */
+function ContextMenu({
+  x,
+  y,
+  items,
+  onClose,
+}: {
+  x: number;
+  y: number;
+  items: { label: string; onSelect: () => void }[];
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    const onClick = () => onClose();
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('click', onClick);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('click', onClick);
+    };
+  }, [onClose]);
+
+  return (
+    <ul
+      role="menu"
+      style={{ position: 'fixed', top: y, left: x, zIndex: 60 }}
+      className="bg-surface border border-line-subtle rounded shadow-md text-sm py-1 min-w-[160px]"
+      onClick={(e) => e.stopPropagation()}
+    >
+      {items.map((it) => (
+        <li key={it.label}>
+          <button
+            role="menuitem"
+            onClick={() => {
+              it.onSelect();
+              onClose();
+            }}
+            className="w-full text-left px-3 py-1.5 hover:bg-surface-hover"
+          >
+            {it.label}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -85,10 +153,12 @@ function CollectionNode({
   entry,
   filter,
   onShowIssues,
+  onRun,
 }: {
   entry: CollectionEntry;
   filter: string;
   onShowIssues?: (collectionId: string) => void;
+  onRun: RunHandler;
 }) {
   const isExpanded = useUiStore((s) => s.isExpanded(entry.id));
   const setExpanded = useUiStore((s) => s.setExpanded);
@@ -96,6 +166,7 @@ function CollectionNode({
   const detail = useCollectionsStore((s) => s.loaded[entry.id]);
   const counts = useLinkedIssuesStore((s) => s.countsByCollection[entry.id]);
   const issueTotals = countTotals(counts);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 
   const onToggle = async () => {
     if (!isExpanded && !detail && !entry.missing) {
@@ -104,9 +175,15 @@ function CollectionNode({
     setExpanded(entry.id, !isExpanded);
   };
 
+  const onContextMenu = (e: React.MouseEvent) => {
+    if (entry.missing) return;
+    e.preventDefault();
+    setMenu({ x: e.clientX, y: e.clientY });
+  };
+
   return (
     <li>
-      <div className="group flex items-center hover:bg-surface-hover">
+      <div className="group flex items-center hover:bg-surface-hover" onContextMenu={onContextMenu}>
         <button
           onClick={onToggle}
           className="flex-1 text-left px-3 py-1.5 text-sm flex items-center gap-1.5 min-w-0"
@@ -151,9 +228,23 @@ function CollectionNode({
                 item={item}
                 collectionId={entry.id}
                 filter={filter}
+                onRun={onRun}
               />
             ))}
         </ul>
+      ) : null}
+      {menu ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            {
+              label: 'Run collection',
+              onSelect: () => onRun({ collectionId: entry.id, label: `Run collection: ${entry.name}` }),
+            },
+          ]}
+        />
       ) : null}
     </li>
   );
@@ -216,13 +307,15 @@ function TreeItem({
   item,
   collectionId,
   filter,
+  onRun,
 }: {
   item: TreeNode;
   collectionId: string;
   filter: string;
+  onRun: RunHandler;
 }) {
   if (item.type === 'folder') {
-    return <FolderItem item={item} collectionId={collectionId} filter={filter} />;
+    return <FolderItem item={item} collectionId={collectionId} filter={filter} onRun={onRun} />;
   }
   return <RequestItem item={item} collectionId={collectionId} />;
 }
@@ -231,14 +324,17 @@ function FolderItem({
   item,
   collectionId,
   filter,
+  onRun,
 }: {
   item: FolderNode;
   collectionId: string;
   filter: string;
+  onRun: RunHandler;
 }) {
   const folderKey = `${collectionId}::folder::${item.id}`;
   const isExpanded = useUiStore((s) => s.isExpanded(folderKey));
   const setExpanded = useUiStore((s) => s.setExpanded);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const filteredChildren = useMemo(
     () => item.items.filter((c) => nodeMatchesFilter(c, filter)),
     [item.items, filter],
@@ -246,10 +342,17 @@ function FolderItem({
   // When the user typed a filter, force-expand any folder that has surviving
   // descendants so they actually see the matches.
   const showChildren = isExpanded || (filter !== '' && filteredChildren.length > 0);
+
+  const onContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setMenu({ x: e.clientX, y: e.clientY });
+  };
+
   return (
     <li>
       <button
         onClick={() => setExpanded(folderKey, !isExpanded)}
+        onContextMenu={onContextMenu}
         className="w-full text-left px-2 py-1 text-sm hover:bg-surface-hover flex items-center gap-1.5"
       >
         <Caret open={showChildren} />
@@ -259,9 +362,27 @@ function FolderItem({
       {showChildren ? (
         <ul className="ml-3 border-l border-line-subtle">
           {filteredChildren.map((c) => (
-            <TreeItem key={c.id} item={c} collectionId={collectionId} filter={filter} />
+            <TreeItem key={c.id} item={c} collectionId={collectionId} filter={filter} onRun={onRun} />
           ))}
         </ul>
+      ) : null}
+      {menu ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            {
+              label: 'Run folder',
+              onSelect: () =>
+                onRun({
+                  collectionId,
+                  folderId: item.id,
+                  label: `Run folder: ${item.name}`,
+                }),
+            },
+          ]}
+        />
       ) : null}
     </li>
   );

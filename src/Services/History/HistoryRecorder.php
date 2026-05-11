@@ -54,6 +54,10 @@ class HistoryRecorder
             : null;
 
         $id = $this->storage->writeRun([
+            // v0.4.1 — when CollectionRunner is the caller it ties each Run
+            // back to its parent RunSession via `run_session_id`; for the
+            // single-request `POST /api/runs` path this is just null.
+            'run_session_id' => $rawPayload['run_session_id'] ?? null,
             'collection_id' => $rawPayload['collection_id'] ?? null,
             'request_id' => $rawPayload['request_id'] ?? null,
             'request_name' => $rawPayload['request_name'] ?? null,
