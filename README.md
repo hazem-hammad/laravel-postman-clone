@@ -204,6 +204,46 @@ cd resources/spa && npm test                  # 9 SPA tests
 vendor/bin/phpstan analyse --memory-limit=512M  # 0 errors at level 5
 ```
 
+### Visual regression
+
+v0.7.8 adds a Playwright + Chromium visual-regression harness alongside
+the Vitest suite. It captures snapshots of the primary SPA views
+(workspace empty state, request editor body modes, response viewer
+pass/fail, runner modal, chain editor) and diff-checks them against
+committed baselines.
+
+The harness lives under `resources/spa/tests/visual/` and is excluded
+from the Vitest runner, so `npm test` is unaffected. Run it explicitly:
+
+```bash
+cd resources/spa
+npm install                          # adds @playwright/test
+npx playwright install chromium      # one-time browser download
+npm run build                        # produce the bundle the specs hit
+npx vite preview --port 4173         # serve the bundle on :4173
+                                      # (in another shell)
+npm run test:visual                  # diff against committed baselines
+```
+
+The specs stub `/api/*` via `page.route` and seed Zustand stores via
+`page.addInitScript`, so they don't need a running Laravel backend.
+`BASE_URL` defaults to `http://127.0.0.1:4173`; set it explicitly in CI
+or when running against a different preview port.
+
+**First run / baseline updates.** Visual baselines are environment
+sensitive (font hinting differs across macOS / Linux / WSL), so they
+are generated locally rather than committed pre-emptively. On a fresh
+clone — or after an intentional UI change — regenerate baselines with:
+
+```bash
+npm run test:visual:update
+git add tests/visual/__screenshots__
+```
+
+Then commit the updated PNGs alongside the change that produced them.
+CI tolerates a small render delta (`maxDiffPixelRatio: 0.02`); anything
+larger is treated as a regression.
+
 ## License
 
 MIT — see [`LICENSE`](LICENSE).
