@@ -1,10 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { exportRunBundle, showRunDetail } from '@/api/history';
+import { exportRunBundle, listHistoryForRequest, showRunDetail } from '@/api/history';
 import { useTabsStore } from '@/stores/tabs-store';
 import { AssertionsPanel } from '@/components/response-viewer/assertions-panel';
 import { methodTextClass } from '@/lib/method-style';
-import type { AssertionOutcome, EvaluationResult, RunDetailPayload } from '@/api/types';
+import type {
+  AssertionOutcome,
+  EvaluationResult,
+  RunDetailPayload,
+  RunRecordSummary,
+} from '@/api/types';
 
 /**
  * v0.5.2 — read-only permalink view for a stored Run.
@@ -24,6 +29,10 @@ export function RunDetailView({ initial }: { initial?: RunDetailPayload } = {}) 
   const [error, setError] = useState<string | null>(null);
   const [bundleError, setBundleError] = useState<string | null>(null);
   const [bundleBusy, setBundleBusy] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [compareCandidates, setCompareCandidates] = useState<RunRecordSummary[] | null>(null);
+  const [compareError, setCompareError] = useState<string | null>(null);
+  const compareRef = useRef<HTMLDivElement | null>(null);
   const openRequestTab = useTabsStore((s) => s.openRequestTab);
 
   useEffect(() => {
@@ -80,6 +89,19 @@ export function RunDetailView({ initial }: { initial?: RunDetailPayload } = {}) 
       setBundleError(e instanceof Error ? e.message : 'Export failed');
     } finally {
       setBundleBusy(false);
+    }
+  };
+
+  const onOpenCompare = async () => {
+    setCompareOpen((v) => !v);
+    if (compareCandidates !== null || !data.run.request_id) return;
+    setCompareError(null);
+    try {
+      const page = await listHistoryForRequest(data.run.request_id, 10);
+      // Filter out the current run — comparing a run to itself is a no-op.
+      setCompareCandidates(page.data.filter((r) => r.id !== data.run.id));
+    } catch (e) {
+      setCompareError(e instanceof Error ? e.message : 'Failed to load history');
     }
   };
 
@@ -141,6 +163,57 @@ export function RunDetailView({ initial }: { initial?: RunDetailPayload } = {}) 
         >
           {bundleBusy ? 'Exporting…' : 'Export bundle'}
         </button>
+        {run.request_id ? (
+          <div className="relative" ref={compareRef}>
+            <button
+              type="button"
+              onClick={onOpenCompare}
+              className="px-3 py-1 text-xs border border-line rounded hover:bg-surface-hover"
+              data-testid="run-detail-compare"
+              title="Compare this run with another run of the same request"
+            >
+              Compare with…
+            </button>
+            {compareOpen ? (
+              <div
+                className="absolute right-0 top-full mt-1 z-10 w-80 bg-surface border border-line rounded shadow-lg max-h-80 overflow-y-auto"
+                data-testid="run-detail-compare-menu"
+              >
+                {compareError ? (
+                  <div className="px-3 py-2 text-xs text-status-error">{compareError}</div>
+                ) : compareCandidates === null ? (
+                  <div className="px-3 py-2 text-xs text-fg-subtle">Loading…</div>
+                ) : compareCandidates.length === 0 ? (
+                  <div className="px-3 py-2 text-xs text-fg-subtle">
+                    No other runs found for this request.
+                  </div>
+                ) : (
+                  <ul>
+                    {compareCandidates.map((c) => (
+                      <li key={c.id}>
+                        <button
+                          type="button"
+                          className="w-full text-left px-3 py-1.5 text-xs hover:bg-surface-hover flex justify-between gap-2"
+                          data-testid={`run-detail-compare-option-${c.id}`}
+                          onClick={() => {
+                            setCompareOpen(false);
+                            navigate(`/runs/${run.id}/diff/${c.id}`);
+                          }}
+                        >
+                          <span className="font-mono truncate">#{c.id}</span>
+                          <span className="text-fg-subtle">
+                            {c.response_status ?? c.error_kind ?? '—'}
+                            {c.timing_ms != null ? ` · ${c.timing_ms}ms` : ''}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         <button
           type="button"
           onClick={onReplay}

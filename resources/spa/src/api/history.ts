@@ -1,15 +1,33 @@
 import { ApiError, request } from './client';
 import { getApiBase } from '@/lib/runtime';
-import type { Paginated, RunDetailPayload, RunRecordFull, RunRecordSummary } from './types';
+import type {
+  Paginated,
+  RunDetailPayload,
+  RunDiffPayload,
+  RunRecordFull,
+  RunRecordSummary,
+} from './types';
 
 export const listHistory = (perPage = 50) =>
   request<Paginated<RunRecordSummary>>(`/history?per_page=${perPage}`);
+
+// v0.5.8 — same endpoint, filtered to a single request id. The diff
+// picker lists the most recent N runs of the same logical request so the
+// user can pick a counterpart to compare against.
+export const listHistoryForRequest = (requestId: string, perPage = 10) =>
+  request<Paginated<RunRecordSummary>>(
+    `/history?per_page=${perPage}&request_id=${encodeURIComponent(requestId)}`,
+  );
 
 export const showRun = (id: number) => request<RunRecordFull>(`/runs/${id}`);
 export const deleteRun = (id: number) => request<{ ok: true }>(`/runs/${id}`, { method: 'DELETE' });
 
 // v0.5.2 — enriched read-only detail used by the permalink view.
 export const showRunDetail = (id: number) => request<RunDetailPayload>(`/runs/${id}/detail`);
+
+// v0.5.8 — structural diff between two stored runs.
+export const showRunDiff = (a: number, b: number) =>
+  request<RunDiffPayload>(`/runs/diff?a=${a}&b=${b}`);
 
 /**
  * v0.5.4 — POST `/api/runs/{id}/bundle/export` returns a JSON file as an

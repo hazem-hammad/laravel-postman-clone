@@ -13,6 +13,7 @@ use HazemHammad\PostmanClone\Http\Controllers\IssuesController;
 use HazemHammad\PostmanClone\Http\Controllers\MeController;
 use HazemHammad\PostmanClone\Http\Controllers\RequestRunnerController;
 use HazemHammad\PostmanClone\Http\Controllers\RunBundleController;
+use HazemHammad\PostmanClone\Http\Controllers\RunDiffController;
 use HazemHammad\PostmanClone\Http\Controllers\RunPermalinkController;
 use HazemHammad\PostmanClone\Http\Controllers\RunSessionController;
 use HazemHammad\PostmanClone\Http\Controllers\SnippetController;
@@ -77,6 +78,9 @@ Route::group([
         Route::delete('/run-sessions/{id}', [RunSessionController::class, 'destroy'])->whereNumber('id');
 
         Route::get('/history', [HistoryController::class, 'index']);
+        // v0.5.8 — must come before `/runs/{id}` so `diff` isn't parsed as
+        // a run id when the `{id}` constraint is relaxed in tests.
+        Route::get('/runs/diff', [RunDiffController::class, 'show']);
         Route::get('/runs/{id}', [HistoryController::class, 'show'])->whereNumber('id');
         Route::get('/runs/{id}/detail', [RunPermalinkController::class, 'show'])->whereNumber('id');
         Route::post('/runs/{id}/bundle/export', [RunBundleController::class, 'export'])->whereNumber('id');

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { App } from './app';
 import { RunDetailView } from './components/runs/run-detail-view';
+import { RunDiffView } from './components/runs/run-diff-view';
 import { getRuntime } from './lib/runtime';
 import './styles/index.css';
 
@@ -22,6 +23,8 @@ createRoot(root).render(
         />
         {/* v0.5.2 — permalink to a stored run, read-only. */}
         <Route path="/runs/:id" element={<RunDetailView />} />
+        {/* v0.5.8 — side-by-side diff between two stored runs. */}
+        <Route path="/runs/:a/diff/:b" element={<RunDiffView />} />
       </Routes>
     </BrowserRouter>
   </StrictMode>

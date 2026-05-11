@@ -202,6 +202,47 @@ export type RunDetailPayload = {
   request_name: string | null;
 };
 
+/**
+ * v0.5.8 — payload returned by `GET /api/runs/diff?a=…&b=…`.
+ *
+ * `body_diff` is null when either side couldn't be parsed as JSON — the
+ * SPA falls back to rendering the raw bodies side-by-side in that case.
+ */
+export type RunDiffEntry = {
+  path: string;
+  kind: 'added' | 'removed' | 'changed' | 'type_changed';
+  left?: unknown;
+  right?: unknown;
+};
+
+export type RunDiffHeaderEntry = {
+  key: string;
+  kind: 'added' | 'removed' | 'changed';
+  left?: string;
+  right?: string;
+};
+
+export type RunDiffSide = {
+  run_id: number;
+  method: string;
+  url_resolved: string;
+  status: number | null;
+  timing_ms: number | null;
+  request_id: string | null;
+  request_name: string | null;
+  headers: Record<string, string[]>;
+  body: string | null;
+  created_at: string | null;
+};
+
+export type RunDiffPayload = {
+  left: RunDiffSide;
+  right: RunDiffSide;
+  status_diff: { left: number | null; right: number | null };
+  header_diff: RunDiffHeaderEntry[];
+  body_diff: RunDiffEntry[] | null;
+};
+
 export type PreviewResult = {
   url: string;
   resolved_url: string;
