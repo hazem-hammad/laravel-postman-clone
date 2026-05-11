@@ -6,7 +6,7 @@ import { ResponseBodyView } from './response-body-view';
 import { AssertionsPanel } from './assertions-panel';
 import { SaveAsExpectedDialog } from './save-as-expected-dialog';
 import { LayoutToggle } from '../workspace/layout-toggle';
-import { buildCurl } from '@/lib/build-curl';
+import { buildCurl, buildCurlFromServer } from '@/lib/build-curl';
 import type { RunResult } from '@/api/types';
 
 const TABS: { id: ResponseSubTab; label: string }[] = [
@@ -95,8 +95,14 @@ export function ResponseViewer({
 
 function CopyMenu({ tabId }: { tabId: string }) {
   const tab = useTabsStore((s) => s.tabs.find((t) => t.id === tabId));
+  const includeSecrets = useUiStore((s) => s.curlIncludeSecrets);
+  const setIncludeSecrets = useUiStore((s) => s.setCurlIncludeSecrets);
   const [open, setOpen] = useState(false);
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
+  // First-time confirmation gate for "Copy with secrets" — we'd rather warn
+  // once per session than have a teammate paste an `Authorization: Bearer
+  // sk-real-key` into Slack by reflex.
+  const [secretsAcknowledged, setSecretsAcknowledged] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -155,12 +161,53 @@ function CopyMenu({ tabId }: { tabId: string }) {
             </span>
           </button>
           <button
-            onClick={() => copy(buildCurl(tab), 'cURL copied')}
+            onClick={async () => {
+              try {
+                const curl = await buildCurlFromServer(tab, { includeSecrets: false });
+                setIncludeSecrets(false);
+                await copy(curl, 'cURL copied');
+              } catch {
+                // Network down / package endpoint unreachable — fall back
+                // to the literal-values renderer so the button still works
+                // offline. Variables stay as `{{token}}` in this path.
+                await copy(buildCurl(tab), 'cURL copied (offline)');
+              }
+            }}
             className="w-full text-left px-3 py-2 text-xs hover:bg-surface-hover text-fg border-t border-line-subtle flex flex-col gap-0.5"
           >
-            <span className="font-medium">Copy as cURL</span>
+            <span className="font-medium">Copy as cURL (mask secrets)</span>
             <span className="text-[10px] text-fg-subtle">
-              Reproduces the request in a terminal
+              Resolved variables, secret values redacted
+            </span>
+          </button>
+          <button
+            onClick={async () => {
+              if (!secretsAcknowledged) {
+                const ok = window.confirm(
+                  'Secrets will be in your clipboard. Continue?',
+                );
+                if (!ok) return;
+                setSecretsAcknowledged(true);
+              }
+              try {
+                const curl = await buildCurlFromServer(tab, { includeSecrets: true });
+                setIncludeSecrets(true);
+                await copy(curl, 'cURL with secrets copied');
+              } catch {
+                await copy(buildCurl(tab), 'cURL copied (offline)');
+              }
+            }}
+            className="w-full text-left px-3 py-2 text-xs hover:bg-surface-hover text-fg border-t border-line-subtle flex flex-col gap-0.5"
+            title={includeSecrets ? 'Last used' : undefined}
+          >
+            <span className="font-medium flex items-center gap-1">
+              Copy with secrets
+              {includeSecrets ? (
+                <span className="text-[9px] uppercase tracking-wide text-amber-500">last used</span>
+              ) : null}
+            </span>
+            <span className="text-[10px] text-fg-subtle">
+              Pastes real tokens. Use only when sharing with trusted teammates.
             </span>
           </button>
         </div>

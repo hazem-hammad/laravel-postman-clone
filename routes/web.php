@@ -5,6 +5,7 @@ use HazemHammad\PostmanClone\Http\Controllers\AssertionsController;
 use HazemHammad\PostmanClone\Http\Controllers\AuthController;
 use HazemHammad\PostmanClone\Http\Controllers\BootstrapController;
 use HazemHammad\PostmanClone\Http\Controllers\CollectionsController;
+use HazemHammad\PostmanClone\Http\Controllers\CurlController;
 use HazemHammad\PostmanClone\Http\Controllers\EnvironmentsController;
 use HazemHammad\PostmanClone\Http\Controllers\HistoryController;
 use HazemHammad\PostmanClone\Http\Controllers\IssuesController;
@@ -58,6 +59,7 @@ Route::group([
 
         Route::post('/runs', [RequestRunnerController::class, 'store']);
         Route::post('/preview', [RequestRunnerController::class, 'preview']);
+        Route::post('/run/curl', [CurlController::class, 'render']);
 
         Route::post('/assertions/from-sample', [AssertionsController::class, 'fromSample']);
         Route::post('/assertions/evaluate', [AssertionsController::class, 'evaluate']);

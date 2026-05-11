@@ -26,6 +26,13 @@ type State = {
    * preference that should survive reloads, not a per-tab setting.
    */
   editorSortKeys: boolean;
+  /**
+   * Last choice in the "Copy as cURL" sub-menu — defaults to "mask secrets"
+   * which is the safe option. Persisted so a user who deliberately picked
+   * "Copy with secrets" once doesn't have to reach back into the sub-menu
+   * on every subsequent copy in the same session.
+   */
+  curlIncludeSecrets: boolean;
 
   toggleSidebar: () => void;
   setRequestSubTab: (t: RequestSubTab) => void;
@@ -38,6 +45,7 @@ type State = {
   setExpanded: (id: string, expanded: boolean) => void;
   setWorkspaceLayout: (l: WorkspaceLayout) => void;
   setEditorSortKeys: (v: boolean) => void;
+  setCurlIncludeSecrets: (v: boolean) => void;
 };
 
 export const useUiStore = create<State>()(
@@ -52,6 +60,7 @@ export const useUiStore = create<State>()(
       expandedTreeNodes: [],
       workspaceLayout: 'vertical',
       editorSortKeys: false,
+      curlIncludeSecrets: false,
 
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setRequestSubTab: (t) => set({ requestSubTab: t }),
@@ -62,6 +71,7 @@ export const useUiStore = create<State>()(
         set({ envPanelOpen: true, envPanelFocusVariable: name }),
       setWorkspaceLayout: (l) => set({ workspaceLayout: l }),
       setEditorSortKeys: (v) => set({ editorSortKeys: v }),
+      setCurlIncludeSecrets: (v) => set({ curlIncludeSecrets: v }),
 
       isExpanded: (id) => get().expandedTreeNodes.includes(id),
       setExpanded: (id, expanded) =>

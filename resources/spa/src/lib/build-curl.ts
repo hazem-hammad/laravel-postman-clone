@@ -1,10 +1,16 @@
 import type { Tab } from '@/stores/tabs-store';
+import { request } from '@/api/client';
+import { useEnvironmentsStore } from '@/stores/environments-store';
 
 /**
- * Build a `curl` invocation that mirrors what the backend would actually send,
- * using the tab's *literal* values (so any {{var}} stays as-is — the user can
- * paste this into a terminal where the variable might be exported, or do
- * a quick substitution by hand).
+ * Offline-fallback curl renderer — same shape as v0.1 (literal tab values,
+ * `{{var}}` preserved). Kept so the CopyMenu degrades gracefully when the
+ * server endpoint is unreachable, and so unit tests can render without
+ * standing the API up.
+ *
+ * For the canonical, secret-aware render see `buildCurlFromServer` below
+ * (delegates to `POST /api/run/curl` and reuses `CurlRenderer` on the PHP
+ * side — same renderer that v0.5.3 will use for GitHub issue bodies).
  */
 export function buildCurl(tab: Tab): string {
   const lines: string[] = [];
@@ -33,6 +39,41 @@ export function buildCurl(tab: Tab): string {
   }
 
   return lines.join(' \\\n');
+}
+
+/**
+ * Render curl through the server-side `CurlRenderer`. Resolves `{{var}}`
+ * tokens against the active environment, masks secrets unless explicitly
+ * opted out, and shapes the output identically to the GitHub-issue curl
+ * block from v0.5.3 — so what the user sees in the clipboard is the same
+ * string that lands in their bug report.
+ */
+export async function buildCurlFromServer(
+  tab: Tab,
+  options: { includeSecrets?: boolean } = {},
+): Promise<string> {
+  const envId = useEnvironmentsStore.getState().activeId;
+  const payload = {
+    method: tab.method.toUpperCase(),
+    url: tab.url || '',
+    headers: (tab.headers ?? []).map((h) => ({
+      key: h.key,
+      value: h.value ?? '',
+      disabled: h.disabled ?? false,
+    })),
+    params: (tab.params ?? []).map((p) => ({
+      key: p.key,
+      value: p.value ?? '',
+      disabled: p.disabled ?? false,
+    })),
+    body_mode: tab.bodyMode,
+    body: tab.body,
+    auth: tab.auth,
+    environment_id: envId ?? null,
+    include_secrets: options.includeSecrets ?? false,
+  };
+  const res = await request<{ curl: string }>('/run/curl', { method: 'POST', body: payload });
+  return res.curl;
 }
 
 /**
