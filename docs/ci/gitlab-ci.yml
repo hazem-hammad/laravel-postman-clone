@@ -1,0 +1,52 @@
+# postman-clone — GitLab CI recipe
+#
+# Validated against postman-clone v0.4.0 (commit 4f44bd3).
+# Requirements: PHP ^8.2, Laravel ^11.0 || ^12.0.
+#
+# Copy this file to `.gitlab-ci.yml` in the host Laravel app (or merge
+# into an existing pipeline as the `postman-clone` job).
+#
+# The job publishes `report.xml` via `artifacts.reports.junit`, which
+# GitLab parses natively for the merge-request "Test summary" widget and
+# the pipeline test-report tab — no extra plugin or runner required.
+
+stages:
+  - test
+
+variables:
+  COMPOSER_HOME: "$CI_PROJECT_DIR/.composer"
+  # Skip writing run history in CI — no point persisting between runs.
+  POSTMAN_CLONE_STORAGE_DRIVER: memory
+
+cache:
+  key:
+    files:
+      - composer.lock
+  paths:
+    - vendor/
+    - .composer/cache/
+
+postman-clone:
+  stage: test
+  image: php:8.3-cli
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends git unzip libzip-dev libsqlite3-dev
+    - docker-php-ext-install pdo_sqlite zip
+    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+    - composer install --no-progress --no-interaction --prefer-dist
+  script:
+    - php artisan postman-clone:run
+        collections/api.postman_collection.json
+        --env=ci
+        --report=junit:report.xml
+        --bail
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - report.xml
+    reports:
+      junit: report.xml
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'

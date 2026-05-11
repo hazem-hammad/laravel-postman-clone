@@ -1,0 +1,85 @@
+# postman-clone — GitHub Actions recipe
+#
+# Validated against postman-clone v0.4.0 (commit 4f44bd3).
+# Requirements: PHP ^8.2, Laravel ^11.0 || ^12.0.
+#
+# Copy this file to `.github/workflows/postman-clone.yml` in the host
+# Laravel app. Adjust:
+#   - `collections/api.postman_collection.json` — point at your collection.
+#   - `--env=ci` — match an environment id defined in `config/postman-clone.php`.
+#   - Inject any environment secrets via repo Settings → Secrets and Variables.
+#
+# Exit codes from `postman-clone:run`:
+#   0  all assertions passed
+#   1  one or more requests/assertions failed
+#   2  infrastructure error (bad collection path, malformed --report flag, etc.)
+#
+# The job uses `POSTMAN_CLONE_STORAGE_DRIVER=memory` so the in-process
+# array writer is used and no SQLite/database rows are persisted in CI.
+
+name: postman-clone
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  run-collection:
+    name: Run Postman collection
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      # Skip writing run history in CI — no point persisting between runs.
+      POSTMAN_CLONE_STORAGE_DRIVER: memory
+      # Example secret injection — wire any per-environment values your
+      # collection uses (tokens, base URLs, etc.) the same way.
+      POSTMAN_CLONE_CI_TOKEN: ${{ secrets.POSTMAN_CLONE_CI_TOKEN }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, pdo_sqlite
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --no-progress --no-interaction --prefer-dist
+
+      - name: Run Postman collection
+        run: |
+          php artisan postman-clone:run \
+            collections/api.postman_collection.json \
+            --env=ci \
+            --report=junit:report.xml \
+            --bail
+
+      - name: Upload JUnit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postman-clone-report
+          path: report.xml
+          retention-days: 7
+
+      - name: Publish test results to PR
+        if: always()
+        uses: dorny/test-reporter@v1
+        with:
+          name: postman-clone results
+          path: report.xml
+          reporter: java-junit
+          fail-on-error: false

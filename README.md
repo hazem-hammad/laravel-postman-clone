@@ -130,6 +130,19 @@ The two env vars do different things and can be combined:
   writes entirely; `database` (default) routes through the connection
   above.
 
+### Running in CI
+
+Run your collection on every pull request with `php artisan
+postman-clone:run`. Copy-pasteable workflows for the three big
+platforms:
+
+- GitHub Actions — [`docs/ci/github-actions.yml`](docs/ci/github-actions.yml)
+- GitLab CI — [`docs/ci/gitlab-ci.yml`](docs/ci/gitlab-ci.yml)
+- Bitbucket Pipelines — [`docs/ci/bitbucket-pipelines.yml`](docs/ci/bitbucket-pipelines.yml)
+
+Walk-through, exit-code contract, and tips for filtering / multiple
+report formats: [`docs/recipes/run-collection-in-ci.md`](docs/recipes/run-collection-in-ci.md).
+
 ### Editor
 
 The request body and response body use a lazy-loaded Monaco editor as of

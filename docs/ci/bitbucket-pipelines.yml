@@ -1,0 +1,60 @@
+# postman-clone — Bitbucket Pipelines recipe
+#
+# Validated against postman-clone v0.4.0 (commit 4f44bd3).
+# Requirements: PHP ^8.2, Laravel ^11.0 || ^12.0.
+#
+# Copy this file to `bitbucket-pipelines.yml` in the host Laravel app.
+#
+# Bitbucket auto-collects test reports written to `**/*.xml` inside a
+# step typed as `test` — the `script` below writes `report.xml` to the
+# step's working directory, so it shows up under the pipeline's
+# "Test summary" tab without any extra plumbing.
+
+image: php:8.3-cli
+
+definitions:
+  caches:
+    composer-vendor: vendor
+
+pipelines:
+  default:
+    - step:
+        name: Run Postman collection
+        size: 1x
+        caches:
+          - composer-vendor
+        script:
+          - apt-get update && apt-get install -y --no-install-recommends git unzip libzip-dev libsqlite3-dev
+          - docker-php-ext-install pdo_sqlite zip
+          - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+          - composer install --no-progress --no-interaction --prefer-dist
+          - export POSTMAN_CLONE_STORAGE_DRIVER=memory
+          - >
+            php artisan postman-clone:run
+            collections/api.postman_collection.json
+            --env=ci
+            --report=junit:report.xml
+            --bail
+        artifacts:
+          - report.xml
+  pull-requests:
+    '**':
+      - step:
+          name: Run Postman collection
+          size: 1x
+          caches:
+            - composer-vendor
+          script:
+            - apt-get update && apt-get install -y --no-install-recommends git unzip libzip-dev libsqlite3-dev
+            - docker-php-ext-install pdo_sqlite zip
+            - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+            - composer install --no-progress --no-interaction --prefer-dist
+            - export POSTMAN_CLONE_STORAGE_DRIVER=memory
+            - >
+              php artisan postman-clone:run
+              collections/api.postman_collection.json
+              --env=ci
+              --report=junit:report.xml
+              --bail
+          artifacts:
+            - report.xml
