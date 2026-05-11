@@ -7,6 +7,7 @@ import { syncParamsFromUrl } from '@/lib/url-params-sync';
 import { methodTextClass } from '@/lib/method-style';
 import { VariableHighlightedInput } from '@/components/variable-highlighted-input';
 import { CurlImportDialog } from '@/components/curl-import-dialog';
+import { ExpectedStatusPill } from './expected-status-pill';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'];
 
@@ -162,6 +163,9 @@ export function MethodUrlBar({ tabId, onSend }: { tabId: string; onSend: () => v
             className="flex-1"
             inputClassName="text-fg"
           />
+        </div>
+        <div className="flex items-center shrink-0">
+          <ExpectedStatusPill tabId={tabId} />
         </div>
         <button
           onClick={onSend}
