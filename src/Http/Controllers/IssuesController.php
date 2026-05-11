@@ -5,7 +5,9 @@ namespace HazemHammad\PostmanClone\Http\Controllers;
 use GuzzleHttp\Client;
 use HazemHammad\PostmanClone\Http\Requests\CreateIssueRequest;
 use HazemHammad\PostmanClone\Http\Requests\SyncStatusRequest;
+use Composer\InstalledVersions;
 use HazemHammad\PostmanClone\Models\LinkedIssue;
+use HazemHammad\PostmanClone\Models\Run;
 use HazemHammad\PostmanClone\Services\Github\AssigneeSuggester;
 use HazemHammad\PostmanClone\Services\Github\GithubClient;
 use HazemHammad\PostmanClone\Services\Github\IssueBodyComposer;
@@ -82,6 +84,33 @@ class IssuesController extends Controller
         $user = $userResolver->current();
         $client = new GithubClient($http, $user->getAccessToken());
 
+        // v0.5.3 — when the SPA supplies a `run_id` we load the Run and let
+        // the composer emit the resolved curl + masked response excerpt +
+        // permalink so the issue is a one-click reproduction.
+        $run = null;
+        $permalink = null;
+        $runId = $payload['context']['run_id'] ?? null;
+        if (is_int($runId)) {
+            $run = Run::find($runId);
+            if ($run !== null) {
+                try {
+                    $permalink = route('postman-clone.spa', ['any' => "runs/{$run->id}"]);
+                } catch (\Throwable) {
+                    $permalink = null;
+                }
+            }
+        }
+
+        $version = IssueBodyComposer::PACKAGE_VERSION_FALLBACK;
+        try {
+            if (class_exists(InstalledVersions::class)
+                && InstalledVersions::isInstalled('hazem-hammad/postman-clone')) {
+                $version = (string) InstalledVersions::getPrettyVersion('hazem-hammad/postman-clone');
+            }
+        } catch (\Throwable) {
+            // fall through to fallback
+        }
+
         $body = $composer->compose([
             'user_body' => $payload['body'],
             'collection_name' => $payload['context']['collection_name'] ?? '',
@@ -93,6 +122,10 @@ class IssuesController extends Controller
             'branch' => $payload['context']['branch'] ?? null,
             'last_run' => $payload['context']['last_run'] ?? null,
             'filer_login' => $user->github_login,
+            'run' => $run,
+            'permalink_url' => $permalink,
+            'version' => $version,
+            'commit_sha' => $payload['context']['commit_sha'] ?? null,
         ]);
 
         $assignees = ! empty($payload['assignee']) ? [$payload['assignee']] : [];

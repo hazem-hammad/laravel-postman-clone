@@ -32,6 +32,11 @@ class CreateIssueRequest extends FormRequest
             'context.env_id' => ['nullable', 'string'],
             'context.branch' => ['nullable', 'string'],
             'context.last_run' => ['nullable', 'array'],
+            // v0.5.3 — optional pointer to a stored Run so the composer can
+            // include the resolved curl, response headers, body excerpt, and
+            // permalink. Falls back gracefully to the v0.1 `last_run` summary.
+            'context.run_id' => ['nullable', 'integer'],
+            'context.commit_sha' => ['nullable', 'string', 'max:64'],
         ];
     }
 }
