@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   assertionsFromSample,
+  evaluateAssertions,
   type SampleResult,
 } from '@/api/assertions';
 import { useTabsStore } from '@/stores/tabs-store';
@@ -119,9 +120,36 @@ export function SaveAsExpectedDialog({
       ...(m.target_meta ? { target_meta: m.target_meta as Assertion['target_meta'] } : {}),
     }));
 
-    useTabsStore.getState().updateTab(tabId, {
-      assertions: [...tab.assertions, schemaRow, ...defaultRows],
-    });
+    const nextAssertions = [...tab.assertions, schemaRow, ...defaultRows];
+    useTabsStore.getState().updateTab(tabId, { assertions: nextAssertions });
+
+    // Fire-and-forget server-side dry-run so the response viewer's
+    // pass/fail strip flips green against the response that generated
+    // the matchers — without waiting for the next /runs round-trip.
+    // Errors are swallowed: the rows are already appended; the strip
+    // simply keeps its previous state.
+    const last = tab.lastResult;
+    if (last && last.status !== null) {
+      void evaluateAssertions({
+        response_status: last.status,
+        response_headers: last.headers,
+        response_body: last.body,
+        timing_ms: last.timing_ms,
+        assertions: nextAssertions,
+      })
+        .then((r) => {
+          const current = useTabsStore.getState().tabs.find((t) => t.id === tabId);
+          if (!current || !current.lastResult) return;
+          useTabsStore.getState().setResult(tabId, {
+            ...current.lastResult,
+            evaluation: r.evaluation,
+          });
+        })
+        .catch(() => {
+          // Intentionally swallowed — see comment above.
+        });
+    }
+
     onClose();
   };
 

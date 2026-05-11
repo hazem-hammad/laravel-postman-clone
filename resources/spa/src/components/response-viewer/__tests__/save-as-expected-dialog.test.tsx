@@ -15,6 +15,41 @@ vi.mock('@/api/assertions', () => ({
       { matcher: 'response_time_ms', operator: 'in_range', expected: [0, 500] },
     ],
   })),
+  evaluateAssertions: vi.fn(async () => ({
+    evaluation: {
+      passed: true,
+      outcomes: [
+        {
+          id: 'mock-schema',
+          matcher: 'body.schema',
+          operator: 'schema',
+          expected: '{}',
+          actual: null,
+          ok: true,
+          reason: null,
+        },
+        {
+          id: 'mock-status',
+          matcher: 'status',
+          operator: 'equals',
+          expected: 200,
+          actual: 200,
+          ok: true,
+          reason: null,
+        },
+        {
+          id: 'mock-rt',
+          matcher: 'response_time_ms',
+          operator: 'in_range',
+          expected: [0, 500],
+          actual: 42,
+          ok: true,
+          reason: null,
+        },
+      ],
+      extracted: {},
+    },
+  })),
 }));
 
 beforeEach(() => {
@@ -108,6 +143,37 @@ describe('SaveAsExpectedDialog', () => {
     expect(tab.assertions[2].expected).toEqual([0, 500]);
 
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('writes the dry-run evaluation onto tab.lastResult so the strip turns green immediately', async () => {
+    const onClose = vi.fn();
+    const { findByText } = render(
+      <SaveAsExpectedDialog
+        tabId="t1"
+        responseBody='{"email":"a@b.c"}'
+        responseStatus={200}
+        timingMs={42}
+        onClose={onClose}
+      />,
+    );
+
+    const confirm = await findByText('Append to tests');
+    await waitFor(() => {
+      expect((confirm as HTMLButtonElement).disabled).toBe(false);
+    });
+    fireEvent.click(confirm);
+
+    // The mocked evaluateAssertions resolves on a microtask — wait for
+    // the store to pick up the new evaluation before asserting.
+    await waitFor(() => {
+      const tab = useTabsStore.getState().tabs.find((t) => t.id === 't1')!;
+      expect(tab.lastResult?.evaluation).not.toBeNull();
+    });
+
+    const tab = useTabsStore.getState().tabs.find((t) => t.id === 't1')!;
+    expect(tab.lastResult?.evaluation?.passed).toBe(true);
+    expect(tab.lastResult?.evaluation?.outcomes).toHaveLength(3);
+    expect(tab.lastResult?.evaluation?.outcomes?.[1].matcher).toBe('status');
   });
 
   it('does not mutate tab.assertions on cancel', async () => {

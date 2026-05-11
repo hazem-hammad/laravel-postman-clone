@@ -1,4 +1,5 @@
 import { request } from './client';
+import type { Assertion, EvaluationResult } from './types';
 
 /**
  * Input for POST /api/assertions/from-sample — the body the backend uses
@@ -35,3 +36,24 @@ export type SampleResult = {
 
 export const assertionsFromSample = (input: SampleInput) =>
   request<SampleResult>('/assertions/from-sample', { method: 'POST', body: input });
+
+/**
+ * Input for POST /api/assertions/evaluate — the server-side dry-run path
+ * used by Save-as-expected. We hand the server the captured response
+ * snapshot and the assertion list; it returns an `EvaluationResult` so
+ * the SPA can paint the pass/fail strip without waiting for the next
+ * /runs round-trip.
+ */
+export type EvaluateInput = {
+  response_status: number;
+  response_headers?: Record<string, string[]>;
+  response_body?: string | null;
+  timing_ms?: number;
+  assertions: Assertion[];
+};
+
+export const evaluateAssertions = (input: EvaluateInput) =>
+  request<{ evaluation: EvaluationResult }>('/assertions/evaluate', {
+    method: 'POST',
+    body: input,
+  });

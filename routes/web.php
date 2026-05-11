@@ -59,6 +59,7 @@ Route::group([
         Route::post('/preview', [RequestRunnerController::class, 'preview']);
 
         Route::post('/assertions/from-sample', [AssertionsController::class, 'fromSample']);
+        Route::post('/assertions/evaluate', [AssertionsController::class, 'evaluate']);
 
         Route::get('/history', [HistoryController::class, 'index']);
         Route::get('/runs/{id}', [HistoryController::class, 'show']);
