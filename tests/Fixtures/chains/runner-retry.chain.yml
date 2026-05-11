@@ -1,0 +1,10 @@
+id: runner-retry
+name: Retry up to 3 times with tiny backoff
+steps:
+  - type: request
+    name: Eventually succeeds
+    request_id: chain-req-flaky
+    on_fail:
+      policy: retry
+      max: 3
+      backoff_ms: 1

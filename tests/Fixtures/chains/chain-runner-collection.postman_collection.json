@@ -1,0 +1,42 @@
+{
+    "info": {
+        "_postman_id": "chain-runner-coll-1",
+        "name": "Chain Runner Fixture",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [],
+    "item": [
+        {
+            "_postman_id": "chain-req-login",
+            "name": "Login",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": { "raw": "https://api.example.com/login", "host": ["https://api.example.com"], "path": ["login"] }
+            }
+        },
+        {
+            "_postman_id": "chain-req-order-detail",
+            "name": "Order detail",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": { "raw": "https://api.example.com/orders/{{order_id}}", "host": ["https://api.example.com"], "path": ["orders", "{{order_id}}"] }
+            }
+        },
+        {
+            "_postman_id": "chain-req-flaky",
+            "name": "Flaky endpoint",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": { "raw": "https://api.example.com/flaky", "host": ["https://api.example.com"], "path": ["flaky"] }
+            },
+            "postman_clone": {
+                "assertions": [
+                    { "id": "f1", "matcher": "status", "operator": "equals", "expected": 200 }
+                ]
+            }
+        }
+    ]
+}

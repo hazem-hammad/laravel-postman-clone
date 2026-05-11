@@ -1,0 +1,14 @@
+id: runner-login-then-detail
+name: Login then fetch order detail
+steps:
+  - type: request
+    name: Login
+    request_id: chain-req-login
+  - type: extract
+    name: Capture order id
+    source: last_response.body
+    jsonpath: $.order_id
+    as: order_id
+  - type: request
+    name: Fetch order detail
+    request_id: chain-req-order-detail

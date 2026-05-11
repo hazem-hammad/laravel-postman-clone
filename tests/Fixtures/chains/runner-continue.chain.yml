@@ -1,0 +1,11 @@
+id: runner-continue
+name: Two flakies, continue on failure
+steps:
+  - type: request
+    name: First flaky
+    request_id: chain-req-flaky
+    on_fail:
+      policy: continue
+  - type: request
+    name: Second flaky
+    request_id: chain-req-flaky

@@ -4,6 +4,7 @@ use HazemHammad\PostmanClone\Http\Controllers\AppController;
 use HazemHammad\PostmanClone\Http\Controllers\AssertionsController;
 use HazemHammad\PostmanClone\Http\Controllers\AuthController;
 use HazemHammad\PostmanClone\Http\Controllers\BootstrapController;
+use HazemHammad\PostmanClone\Http\Controllers\ChainController;
 use HazemHammad\PostmanClone\Http\Controllers\CollectionsController;
 use HazemHammad\PostmanClone\Http\Controllers\CurlController;
 use HazemHammad\PostmanClone\Http\Controllers\EnvironmentsController;
@@ -76,6 +77,10 @@ Route::group([
         Route::get('/run-sessions/{id}', [RunSessionController::class, 'show'])->whereNumber('id');
         Route::get('/run-sessions/{id}/stream', [RunSessionController::class, 'stream'])->whereNumber('id');
         Route::delete('/run-sessions/{id}', [RunSessionController::class, 'destroy'])->whereNumber('id');
+
+        // v0.6.6 — chain runner endpoint. Synchronous for v0.6; SSE
+        // mirrors the run-sessions shape and is a follow-up.
+        Route::post('/chains/{id}/run', [ChainController::class, 'run'])->where('id', '[a-z0-9][a-z0-9_-]*');
 
         Route::get('/history', [HistoryController::class, 'index']);
         // v0.5.8 — must come before `/runs/{id}` so `diff` isn't parsed as
