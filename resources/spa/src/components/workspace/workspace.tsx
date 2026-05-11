@@ -49,6 +49,7 @@ export function Workspace() {
         collection_id: tab.collectionId,
         request_id: tab.requestId,
         request_name: tab.name,
+        assertions: tab.assertions,
       });
       setResult(tab.id, res.result);
       void useHistoryStore.getState().refresh();
@@ -71,6 +72,7 @@ export function Workspace() {
           body_truncated: false, size_bytes: null, timing_ms: 0,
           error_kind: apiKind ?? 'invalid_request',
           error_message: `${apiMessage} (HTTP ${e.status})`,
+          evaluation: null,
         });
       } else {
         setResult(tab.id, {
@@ -78,6 +80,7 @@ export function Workspace() {
           size_bytes: null, timing_ms: 0,
           error_kind: 'unknown',
           error_message: e instanceof Error ? e.message : String(e),
+          evaluation: null,
         });
       }
     } finally {

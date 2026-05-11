@@ -48,6 +48,16 @@ class RunRequestPayload extends FormRequest
             'collection_id' => ['nullable', 'string'],
             'request_id' => ['nullable', 'string'],
             'request_name' => ['nullable', 'string'],
+            // Declarative assertions evaluated server-side after the
+            // request completes. Free-form `expected` so callers can pass
+            // any scalar / array / object — the evaluator coerces and
+            // compares according to operator semantics.
+            'assertions' => ['nullable', 'array'],
+            'assertions.*.id' => ['nullable', 'string'],
+            'assertions.*.matcher' => ['required_with:assertions', 'string'],
+            'assertions.*.operator' => ['nullable', 'string'],
+            'assertions.*.expected' => ['nullable'],
+            'assertions.*.target_meta' => ['nullable', 'array'],
         ];
     }
 }

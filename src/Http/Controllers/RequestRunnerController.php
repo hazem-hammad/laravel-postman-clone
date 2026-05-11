@@ -61,7 +61,8 @@ class RequestRunnerController extends Controller
          *   environment_id?:?string,
          *   collection_id?:?string,
          *   request_id?:?string,
-         *   request_name?:?string
+         *   request_name?:?string,
+         *   assertions?:array<int, array<string, mixed>>|null
          * } $payload */
         $payload = $validator->validated();
 
@@ -101,6 +102,7 @@ class RequestRunnerController extends Controller
             'body_mode' => $payload['body_mode'] ?? null,
             'body' => $resolvedBody,
             'auth' => $resolvedAuth,
+            'assertions' => $payload['assertions'] ?? [],
         ]);
 
         $run = $this->recorder->record(

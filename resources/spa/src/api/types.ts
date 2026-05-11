@@ -111,6 +111,33 @@ export type EnvironmentDetail = {
   variables: EnvironmentVariable[];
 };
 
+/**
+ * Declarative test assertion on a request. The SPA edits these in the
+ * Tests sub-tab; the backend evaluates them after the response and
+ * attaches the outcomes to `RunResult.evaluation`. `operator` is kept
+ * as a free-form string until v0.3.3 (Task 2) lands the operator
+ * dropdown — `equals` is the only one wired through in v0.3.1.
+ */
+export type Assertion = {
+  id: string;
+  matcher: 'status' | 'header' | 'body.json' | 'body.text' | 'body.schema' | 'response_time_ms' | 'extract';
+  operator: string;
+  expected: unknown;
+  target_meta?: { path?: string; header?: string; schema?: string };
+};
+
+export type AssertionOutcome = Omit<Assertion, 'target_meta'> & {
+  actual: unknown;
+  ok: boolean;
+  reason: string | null;
+};
+
+export type EvaluationResult = {
+  passed: boolean;
+  outcomes: AssertionOutcome[];
+  extracted: Record<string, unknown>;
+};
+
 export type RunResult = {
   status: number | null;
   headers: Record<string, string[]>;
@@ -120,6 +147,7 @@ export type RunResult = {
   timing_ms: number;
   error_kind: string | null;
   error_message: string | null;
+  evaluation: EvaluationResult | null;
 };
 
 export type RunRecordSummary = {

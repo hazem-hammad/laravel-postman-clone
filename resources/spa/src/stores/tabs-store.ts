@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { AuthScheme, KeyValue, RunResult } from '@/api/types';
+import type { Assertion, AuthScheme, KeyValue, RunResult } from '@/api/types';
 import type { RequestSubTab } from '@/stores/ui-store';
 
 export type Tab = {
@@ -20,6 +20,10 @@ export type Tab = {
   // no auth) both render as the no-auth state but are kept distinct so
   // we don't accidentally serialise unedited tabs as `type: 'none'`.
   auth: AuthScheme | null;
+  // Declarative assertions evaluated server-side after the request runs.
+  // Edited in the Tests sub-tab; sent on every run; outcomes come back
+  // attached to lastResult.evaluation.
+  assertions: Assertion[];
   // Per-tab sub-tab state (Postman matches this — each tab remembers its
   // own active sub-tab independently). Defaults to 'body' on open.
   subTab: RequestSubTab;
@@ -28,11 +32,12 @@ export type Tab = {
   dirty: boolean;
 };
 
-// `auth` is omitted here so the many existing call sites (collection
-// tree, history list, deep links, dogfood comments) don't have to thread
-// `auth: null` through. New tabs always start at the no-auth state; the
-// auth-editor is the only producer that flips it.
-type OpenInput = Omit<Tab, 'id' | 'subTab' | 'auth' | 'lastResult' | 'sending' | 'dirty'>;
+// `auth` and `assertions` are omitted here so the many existing call sites
+// (collection tree, history list, deep links, dogfood comments) don't
+// have to thread defaults through. New tabs always start at no-auth /
+// no-assertions; the auth-editor and tests-editor are the only producers
+// that flip them.
+type OpenInput = Omit<Tab, 'id' | 'subTab' | 'auth' | 'assertions' | 'lastResult' | 'sending' | 'dirty'>;
 
 type State = {
   tabs: Tab[];
@@ -88,7 +93,7 @@ export const useTabsStore = create<State>()(
         set({
           tabs: [
             ...get().tabs,
-            { ...input, id, auth: null, subTab: 'body', lastResult: null, sending: false, dirty: false },
+            { ...input, id, auth: null, assertions: [], subTab: 'body', lastResult: null, sending: false, dirty: false },
           ],
           activeId: id,
         });
@@ -164,7 +169,7 @@ export const useTabsStore = create<State>()(
     }),
     {
       name: 'postman-clone-tabs',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => localStorage),
       // Don't persist transient runtime state — only what's needed to
       // restore the workspace shape. lastResult is too big and sending
@@ -180,6 +185,8 @@ export const useTabsStore = create<State>()(
       // 'body' so they don't crash on rehydrate with subTab=undefined.
       // v1 → v2: tabs gained `auth`. Default existing tabs to null so the
       // editor renders the no-auth state for any pre-existing tab.
+      // v2 → v3: tabs gained `assertions`. Default to [] so pre-existing
+      // tabs render an empty Tests sub-tab rather than crashing on .map().
       migrate: (persisted: unknown, version: number) => {
         if (
           persisted &&
@@ -193,6 +200,9 @@ export const useTabsStore = create<State>()(
           }
           if (version < 2) {
             tabs = tabs.map((t) => ({ ...t, auth: t.auth ?? null }));
+          }
+          if (version < 3) {
+            tabs = tabs.map((t) => ({ ...t, assertions: Array.isArray(t.assertions) ? t.assertions : [] }));
           }
           return { ...p, tabs };
         }

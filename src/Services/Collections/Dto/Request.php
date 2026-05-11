@@ -7,6 +7,7 @@ class Request
     /**
      * @param array<int, array{key:string,value:string,disabled?:bool}> $headers
      * @param array<int, array{key:string,value:string,disabled?:bool}> $params
+     * @param array<int, array<string, mixed>> $assertions
      */
     public function __construct(
         public readonly string $id,
@@ -18,6 +19,7 @@ class Request
         public readonly ?string $bodyMode,
         public readonly mixed $body,
         public readonly ?array $auth,
+        public readonly array $assertions = [],
     ) {
     }
 }

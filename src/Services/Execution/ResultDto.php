@@ -2,6 +2,8 @@
 
 namespace HazemHammad\PostmanClone\Services\Execution;
 
+use HazemHammad\PostmanClone\Services\Assertions\EvaluationResult;
+
 class ResultDto
 {
     /**
@@ -16,6 +18,7 @@ class ResultDto
         public readonly int $timingMs,
         public readonly ?string $errorKind,
         public readonly ?string $errorMessage,
+        public readonly ?EvaluationResult $evaluation = null,
     ) {
     }
 
@@ -33,6 +36,30 @@ class ResultDto
         );
     }
 
+    /**
+     * Return a clone of this DTO with `evaluation` set. The executor calls
+     * this after building the result and running the evaluator — keeping
+     * `ResultDto`'s constructor unchanged for the network-error path and
+     * for every existing call site.
+     */
+    public function withEvaluation(?EvaluationResult $evaluation): self
+    {
+        return new self(
+            status: $this->status,
+            headers: $this->headers,
+            body: $this->body,
+            bodyTruncated: $this->bodyTruncated,
+            sizeBytes: $this->sizeBytes,
+            timingMs: $this->timingMs,
+            errorKind: $this->errorKind,
+            errorMessage: $this->errorMessage,
+            evaluation: $evaluation,
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     public function toArray(): array
     {
         return [
@@ -44,6 +71,7 @@ class ResultDto
             'timing_ms' => $this->timingMs,
             'error_kind' => $this->errorKind,
             'error_message' => $this->errorMessage,
+            'evaluation' => $this->evaluation?->toArray(),
         ];
     }
 }

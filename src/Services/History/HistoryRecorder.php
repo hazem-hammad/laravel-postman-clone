@@ -27,6 +27,18 @@ class HistoryRecorder
 
         $urlResolved = SecretMasker::mask((string) ($rawPayload['url_resolved'] ?? ''), $secrets);
 
+        // Pull assertion outcomes + variable extractions off the result's
+        // evaluation (if any). Persisting them on the run lets the history
+        // viewer surface pass/fail badges retroactively and gives Phase 2
+        // a foundation for chaining extracted values into later requests.
+        $evaluationArray = $result->evaluation?->toArray();
+        $assertionsJson = is_array($evaluationArray['outcomes'] ?? null)
+            ? $evaluationArray['outcomes']
+            : null;
+        $extractedJson = is_array($evaluationArray['extracted'] ?? null) && $evaluationArray['extracted'] !== []
+            ? $evaluationArray['extracted']
+            : null;
+
         $run = Run::create([
             'collection_id' => $rawPayload['collection_id'] ?? null,
             'request_id' => $rawPayload['request_id'] ?? null,
@@ -44,6 +56,8 @@ class HistoryRecorder
             'timing_ms' => $result->timingMs,
             'error_kind' => $result->errorKind,
             'error_message' => $result->errorMessage,
+            'assertions_json' => $assertionsJson,
+            'extracted_json' => $extractedJson,
         ]);
 
         if ($run->id % $this->pruneEvery === 0) {

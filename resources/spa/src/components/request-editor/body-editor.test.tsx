@@ -36,6 +36,7 @@ function seedTab(patch: Record<string, unknown> = {}) {
         bodyMode: null,
         body: null,
         auth: null,
+        assertions: [],
         subTab: 'body',
         lastResult: null,
         sending: false,

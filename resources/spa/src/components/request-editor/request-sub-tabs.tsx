@@ -8,6 +8,7 @@ const TABS: { id: RequestSubTab; label: string }[] = [
   { id: 'headers', label: 'Headers' },
   { id: 'body', label: 'Body' },
   { id: 'auth', label: 'Auth' },
+  { id: 'tests', label: 'Tests' },
   { id: 'comments', label: 'Comments' },
 ];
 
@@ -25,6 +26,7 @@ export function RequestSubTabs({ tabId }: { tabId: string }) {
   const filledCount = (id: RequestSubTab): number => {
     if (id === 'params') return tab.params.filter((p) => p.key && !p.disabled).length;
     if (id === 'headers') return tab.headers.filter((h) => h.key && !h.disabled).length;
+    if (id === 'tests') return tab.assertions.length;
     return 0;
   };
   const bodyHasContent =
@@ -44,7 +46,7 @@ export function RequestSubTabs({ tabId }: { tabId: string }) {
         let badge: { text: string; tone: 'neutral' | 'success' } | null = null;
         if (t.id === 'comments' && openIssueCount > 0) {
           badge = { text: String(openIssueCount), tone: 'success' };
-        } else if ((t.id === 'params' || t.id === 'headers') && filled > 0) {
+        } else if ((t.id === 'params' || t.id === 'headers' || t.id === 'tests') && filled > 0) {
           badge = { text: String(filled), tone: 'neutral' };
         }
 

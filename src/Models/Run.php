@@ -22,6 +22,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property ?int $timing_ms
  * @property ?string $error_kind
  * @property ?string $error_message
+ * @property ?array<int, array<string, mixed>> $assertions_json
+ * @property ?array<string, mixed> $extracted_json
  * @property ?\Illuminate\Support\Carbon $created_at
  */
 class Run extends Model
@@ -41,6 +43,8 @@ class Run extends Model
         'response_status' => 'int',
         'response_size_bytes' => 'int',
         'timing_ms' => 'int',
+        'assertions_json' => 'array',
+        'extracted_json' => 'array',
         'created_at' => 'datetime',
     ];
 

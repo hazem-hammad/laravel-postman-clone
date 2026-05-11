@@ -7,6 +7,8 @@ use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\MultipartStream;
 use GuzzleHttp\Psr7\Request;
+use HazemHammad\PostmanClone\Services\Assertions\AssertionDefinition;
+use HazemHammad\PostmanClone\Services\Assertions\AssertionEvaluator;
 use HazemHammad\PostmanClone\Services\Auth\AuthSchemeApplier;
 use HazemHammad\PostmanClone\Services\Auth\OAuth2TokenCache;
 use Psr\Http\Message\ResponseInterface;
@@ -41,11 +43,13 @@ class RequestExecutor
      *   params:array<int, array{key:string,value:string,disabled?:bool}>,
      *   body_mode:?string,
      *   body:mixed,
-     *   auth?:?array<string, mixed>
+     *   auth?:?array<string, mixed>,
+     *   assertions?:array<int, array<string, mixed>>
      * } $req
      */
     public function execute(array $req): ResultDto
     {
+        $assertionRows = $req['assertions'] ?? [];
         // Apply the auth scheme BEFORE building the URL — api_key with
         // in='query' lands in params and must be picked up by buildUrl().
         $auth = $req['auth'] ?? null;
@@ -144,16 +148,49 @@ class RequestExecutor
             } elseif (stripos($msg, 'ssl') !== false || stripos($msg, 'certificate') !== false) {
                 $kind = 'tls';
             }
-            return ResultDto::networkError($kind, $msg, (int) ((microtime(true) - $start) * 1000));
+            return $this->attachEvaluation(
+                ResultDto::networkError($kind, $msg, (int) ((microtime(true) - $start) * 1000)),
+                $assertionRows,
+            );
         } catch (RequestException $e) {
-            return ResultDto::networkError(
-                'unknown',
-                $e->getMessage(),
-                (int) ((microtime(true) - $start) * 1000)
+            return $this->attachEvaluation(
+                ResultDto::networkError(
+                    'unknown',
+                    $e->getMessage(),
+                    (int) ((microtime(true) - $start) * 1000)
+                ),
+                $assertionRows,
             );
         }
 
-        return $this->buildResult($response, $cap, (int) ((microtime(true) - $start) * 1000));
+        return $this->attachEvaluation(
+            $this->buildResult($response, $cap, (int) ((microtime(true) - $start) * 1000)),
+            $assertionRows,
+        );
+    }
+
+    /**
+     * Evaluate the assertion rows against the built ResultDto and attach
+     * the EvaluationResult. When no assertions are provided, leaves
+     * `evaluation` as null so the response payload's `evaluation` field
+     * comes through as `null` (telling the SPA there's nothing to render).
+     *
+     * @param array<int, array<string, mixed>> $assertionRows
+     */
+    protected function attachEvaluation(ResultDto $result, array $assertionRows): ResultDto
+    {
+        if ($assertionRows === []) {
+            return $result;
+        }
+
+        $defs = array_map(
+            fn (array $row): AssertionDefinition => AssertionDefinition::fromArray($row),
+            $assertionRows,
+        );
+
+        $evaluation = app(AssertionEvaluator::class)->evaluate($result, $defs);
+
+        return $result->withEvaluation($evaluation);
     }
 
     /**

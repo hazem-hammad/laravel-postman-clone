@@ -5,6 +5,7 @@ import { RequestSubTabs } from './request-sub-tabs';
 import { KeyValueTable } from './key-value-table';
 import { BodyEditor } from './body-editor';
 import { AuthEditor } from './auth-editor';
+import { TestsEditor } from './tests-editor';
 import { CommentsPane } from '../comments/comments-pane';
 
 /**
@@ -58,6 +59,7 @@ export function RequestEditor({
         )}
         {sub === 'body' && <BodyEditor tabId={tab.id} />}
         {sub === 'auth' && <AuthEditor tabId={tab.id} />}
+        {sub === 'tests' && <TestsEditor tabId={tab.id} />}
         {sub === 'comments' && <CommentsPane tabId={tab.id} />}
       </div>
     </section>
