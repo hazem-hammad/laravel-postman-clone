@@ -13,9 +13,17 @@ import { useHistoryStore } from '@/stores/history-store';
 import { useMetaStore } from '@/stores/meta-store';
 import { fetchBootstrap } from '@/api/bootstrap';
 import { useUrlSync } from '@/lib/use-url-sync';
+import { schedulePrewarm } from '@/lib/monaco-prewarm';
 
 export function App() {
   useUrlSync();
+
+  // Warm the Monaco bundle on idle so the first body/response editor mount
+  // is instant. Runs once per App mount; safe no-op when the browser lacks
+  // requestIdleCallback (e.g. older Safari, jsdom/happy-dom).
+  useEffect(() => {
+    schedulePrewarm();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
