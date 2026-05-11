@@ -1,0 +1,95 @@
+{
+    "info": {
+        "_postman_id": "recipes-coll-1",
+        "name": "Chain Recipes Fixture",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [],
+    "item": [
+        {
+            "_postman_id": "recipe-login",
+            "name": "Login",
+            "request": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                    "raw": "https://api.example.com/auth/login",
+                    "host": ["https://api.example.com"],
+                    "path": ["auth", "login"]
+                }
+            }
+        },
+        {
+            "_postman_id": "recipe-me",
+            "name": "Me",
+            "request": {
+                "method": "GET",
+                "header": [
+                    { "key": "Authorization", "value": "Bearer {{token}}" }
+                ],
+                "url": {
+                    "raw": "https://api.example.com/me",
+                    "host": ["https://api.example.com"],
+                    "path": ["me"]
+                }
+            }
+        },
+        {
+            "_postman_id": "recipe-logout",
+            "name": "Logout",
+            "request": {
+                "method": "POST",
+                "header": [
+                    { "key": "Authorization", "value": "Bearer {{token}}" }
+                ],
+                "url": {
+                    "raw": "https://api.example.com/auth/logout",
+                    "host": ["https://api.example.com"],
+                    "path": ["auth", "logout"]
+                }
+            }
+        },
+        {
+            "_postman_id": "recipe-items-list",
+            "name": "List items page",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "https://api.example.com/items?page={{page}}",
+                    "host": ["https://api.example.com"],
+                    "path": ["items"],
+                    "query": [
+                        { "key": "page", "value": "{{page}}" }
+                    ]
+                }
+            }
+        },
+        {
+            "_postman_id": "recipe-cleanup-list",
+            "name": "Cleanup list",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "https://api.example.com/tests/cleanup/list",
+                    "host": ["https://api.example.com"],
+                    "path": ["tests", "cleanup", "list"]
+                }
+            }
+        },
+        {
+            "_postman_id": "recipe-cleanup-delete",
+            "name": "Cleanup delete",
+            "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                    "raw": "https://api.example.com/tests/cleanup/{{id}}",
+                    "host": ["https://api.example.com"],
+                    "path": ["tests", "cleanup", "{{id}}"]
+                }
+            }
+        }
+    ]
+}

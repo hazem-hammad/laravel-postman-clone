@@ -1,0 +1,35 @@
+id: login-flow
+name: Login flow — auth, call, logout
+# Three-step auth flow:
+#   1. POST /auth/login → capture the access token from the response body.
+#   2. GET  /me with `Authorization: Bearer {{token}}` → assert 200.
+#   3. POST /auth/logout to invalidate the session.
+#
+# Substitute `recipes-fixture-collection` with your real collection in
+# `config/postman-clone.php` — the request_id values must match Postman
+# request IDs on disk.
+steps:
+  - type: request
+    name: Authenticate
+    request_id: recipe-login
+
+  - type: extract
+    name: Capture access token
+    source: last_response.body
+    jsonpath: $.token
+    as: token
+
+  - type: request
+    name: Fetch current user
+    request_id: recipe-me
+
+  - type: assert
+    name: Me succeeded
+    matchers:
+      - kind: status
+        operator: equals
+        expected: 200
+
+  - type: request
+    name: Log out
+    request_id: recipe-logout

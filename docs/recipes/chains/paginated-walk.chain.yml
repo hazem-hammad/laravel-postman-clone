@@ -1,0 +1,41 @@
+id: paginated-walk
+name: Paginated walk — extract next_page and reuse it
+# Single-iteration pass of a paginated GET endpoint.
+#
+# In v0.6 the chain DSL has no `loop` / `while` step (parking-lot for v0.7),
+# so this recipe walks ONE page transition:
+#
+#   1. Seed `page` so the first request fires against `?page=1`.
+#   2. GET /items?page={{page}} → capture the response.
+#   3. Extract `$.next_page` into the chain-local `page` variable.
+#   4. GET /items?page={{page}} again — the URL now contains the value
+#      pulled from the previous response.
+#
+# When v0.7 ships the loop step, the same two `request` + `extract` pair
+# becomes the loop body and the whole walk runs until `next_page` is null.
+steps:
+  - type: set
+    name: Seed page cursor
+    as: page
+    value: "1"
+
+  - type: request
+    name: First page
+    request_id: recipe-items-list
+
+  - type: extract
+    name: Capture next page cursor
+    source: last_response.body
+    jsonpath: $.next_page
+    as: page
+
+  - type: request
+    name: Next page
+    request_id: recipe-items-list
+
+  - type: assert
+    name: Page returned 200
+    matchers:
+      - kind: status
+        operator: equals
+        expected: 200

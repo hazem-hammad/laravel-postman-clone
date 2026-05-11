@@ -1,0 +1,33 @@
+id: soft-delete-cleanup
+name: Soft-delete cleanup — fetch ids, delete each
+# Single-iteration pass of a "list → delete each" cleanup flow.
+#
+# v0.6 has no `loop` step (parking-lot for v0.7), so this recipe deletes
+# ONE id pulled from the list endpoint. The extracted JSONPath
+# `$.ids[0]` selects the first id; once v0.7 ships looping, the same
+# `extract` over `$.ids[*]` can iterate every entry.
+#
+# Two-step flow:
+#   1. GET /tests/cleanup/list  → returns `{ "ids": ["a", "b", "c"] }`.
+#   2. DELETE /tests/cleanup/{{id}} → assert 204.
+steps:
+  - type: request
+    name: List cleanup candidates
+    request_id: recipe-cleanup-list
+
+  - type: extract
+    name: Capture first id
+    source: last_response.body
+    jsonpath: $.ids[0]
+    as: id
+
+  - type: request
+    name: Delete the candidate
+    request_id: recipe-cleanup-delete
+
+  - type: assert
+    name: Delete returned 204
+    matchers:
+      - kind: status
+        operator: equals
+        expected: 204

@@ -143,6 +143,14 @@ platforms:
 Walk-through, exit-code contract, and tips for filtering / multiple
 report formats: [`docs/recipes/run-collection-in-ci.md`](docs/recipes/run-collection-in-ci.md).
 
+### Chain recipes
+
+Common workflows shipped as ready-to-use chains:
+
+- [Login flow](docs/recipes/chains/login-flow.md) — auth → call → logout
+- [Paginated walk](docs/recipes/chains/paginated-walk.md) — extract `next_page` and use it
+- [Soft-delete cleanup](docs/recipes/chains/soft-delete-cleanup.md) — fetch ids, delete each
+
 ### Editor
 
 The request body and response body use a lazy-loaded Monaco editor as of
