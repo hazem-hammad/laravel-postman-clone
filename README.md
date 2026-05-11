@@ -109,6 +109,27 @@ To use your app's main DB instead:
 POSTMAN_CLONE_STORAGE=database
 ```
 
+#### Memory driver (CI runs)
+
+For CI runs where persisted history is just noise, swap the writer to
+an in-process array implementation:
+
+```bash
+POSTMAN_CLONE_STORAGE_DRIVER=memory
+```
+
+No disk writes, no SQLite file, no `assertions_json` rows persisted.
+Used by `php artisan postman-clone:run` in CI pipelines (see
+`docs/ci/`). Default stays `database` so dev environments keep
+recording history.
+
+The two env vars do different things and can be combined:
+- `POSTMAN_CLONE_STORAGE` (backing connection) — `database` (host app's
+  DB) or unset for the self-contained SQLite default.
+- `POSTMAN_CLONE_STORAGE_DRIVER` (writer abstraction) — `memory` skips
+  writes entirely; `database` (default) routes through the connection
+  above.
+
 ### Editor
 
 The request body and response body use a lazy-loaded Monaco editor as of

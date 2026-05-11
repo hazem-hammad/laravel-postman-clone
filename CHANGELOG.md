@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **v0.4.6 — Memory storage driver.** New `StorageInterface` abstraction over the
+  run-record writer. `MemoryStorage` is array-backed and skips disk entirely;
+  default `DatabaseStorage` wraps the existing `Run::create` path. Toggle via
+  `POSTMAN_CLONE_STORAGE_DRIVER=memory`. Intended for CI pipelines that just
+  want pass/fail signal without persisted history. (`99f9702`)
+
+### Changed
+
+- **Config key clarification.** `config('postman-clone.storage.driver')` now
+  selects the writer abstraction (`database` | `memory`). The previous role of
+  that key (selecting the backing connection) moved to `storage.connection_driver`.
+  Env var `POSTMAN_CLONE_STORAGE` keeps working unchanged for the connection
+  selection — only the internal config key name changed. New env var
+  `POSTMAN_CLONE_STORAGE_DRIVER` controls the writer abstraction.
+
 ## [0.3.0] — 2026-05-11
 
 Assertions & Schema milestone — QC declares contracts (status, headers, JSONPath,
