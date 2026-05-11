@@ -19,8 +19,15 @@ class RunSessionDto
         public readonly bool $bail = false,
         public readonly ?string $filter = null,
         public readonly int $iterations = 1,
-        // Future hook for v0.4.7 (CSV/JSON iteration data) — Task 2 ships
-        // the field but the runner just ignores it for now.
+        // v0.4.7 — when non-empty, each row drives one iteration and is
+        // injected as transient env overrides for that iteration only. The
+        // `iterations` field is ignored while `dataRows` is non-empty (the
+        // row count IS the iteration count).
+        /** @var array<int, array<string, mixed>> */
+        public readonly array $dataRows = [],
+        // Back-compat alias retained briefly while callers migrate to
+        // `dataRows`. Set automatically below when only the legacy field
+        // is passed.
         /** @var array<int, array<string, string>> */
         public readonly array $iterationData = [],
     ) {

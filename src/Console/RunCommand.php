@@ -8,6 +8,7 @@ use HazemHammad\PostmanClone\Services\Reporting\JsonReporter;
 use HazemHammad\PostmanClone\Services\Reporting\JunitXmlReporter;
 use HazemHammad\PostmanClone\Services\Reporting\ReporterInterface;
 use HazemHammad\PostmanClone\Services\Running\CollectionRunner;
+use HazemHammad\PostmanClone\Services\Running\IterationData;
 use HazemHammad\PostmanClone\Services\Running\RunSessionDto;
 use HazemHammad\PostmanClone\Services\Storage\StorageInterface;
 use Illuminate\Console\Command;
@@ -32,6 +33,8 @@ class RunCommand extends Command
                             {--report=* : Reporters in form type:path (junit:foo.xml,json:bar.json — repeatable)}
                             {--bail : Stop on first failure}
                             {--filter= : Filter expression (name:<sub> or bare substring; tag:<x> reserved for v0.4.7+)}
+                            {--data= : Path to a CSV (header row) or JSON (array of objects) data file; each row drives one iteration with its values injected as transient variables}
+                            {--iterations=1 : Number of iterations per request (ignored if --data is set — row count drives iterations)}
                             {--persist : Write run history through the configured database driver instead of the in-memory CI default}';
 
     protected $description = 'Run a collection (or filtered subset) from the CLI with optional JUnit/JSON reports. Newman-equivalent. Exit 0=all pass, 1=any failure, 2=infrastructure error.';
@@ -73,12 +76,38 @@ class RunCommand extends Command
             return self::EXIT_INFRA;
         }
 
+        // v0.4.7 — parse --data into iteration rows before constructing the
+        // DTO. Errors here are infra-class (the user pointed us at a missing
+        // / malformed file) so we exit 2 rather than letting the runner
+        // start.
+        $dataRows = [];
+        $dataPath = $this->option('data');
+        if ($dataPath !== null && $dataPath !== '') {
+            try {
+                $dataRows = IterationData::fromFile((string) $dataPath);
+            } catch (\InvalidArgumentException $e) {
+                $this->error($e->getMessage());
+                return self::EXIT_INFRA;
+            }
+            if ($dataRows === []) {
+                $this->error("Iteration data file '{$dataPath}' produced zero rows.");
+                return self::EXIT_INFRA;
+            }
+        }
+
+        $iterations = (int) ($this->option('iterations') ?? 1);
+        if ($iterations < 1) {
+            $iterations = 1;
+        }
+
         $dto = new RunSessionDto(
             collectionId: $collectionId,
             folderId: null,
             environmentId: $this->option('env') !== null ? (string) $this->option('env') : null,
             bail: (bool) $this->option('bail'),
             filter: $this->option('filter') !== null ? (string) $this->option('filter') : null,
+            iterations: $iterations,
+            dataRows: $dataRows,
         );
 
         $session = RunSession::create([

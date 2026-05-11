@@ -60,10 +60,14 @@ class CollectionRunner
         $requests = $this->resolveRequests($dto);
         $filter = new RequestFilter($dto->filter);
 
-        $vars = $this->envResolver->resolve($dto->environmentId);
+        $baseVars = $this->envResolver->resolve($dto->environmentId);
         $secrets = $dto->environmentId !== null ? $this->envResolver->secrets($dto->environmentId) : [];
 
-        $iterations = max(1, $dto->iterations);
+        // v0.4.7 — if a CSV/JSON data file was provided, each row drives one
+        // iteration and `--iterations` is ignored (the row count IS the
+        // iteration count, matching Newman's `--iteration-data` semantics).
+        $dataRows = $dto->dataRows !== [] ? $dto->dataRows : $dto->iterationData;
+        $iterations = $dataRows !== [] ? count($dataRows) : max(1, $dto->iterations);
         $executor = new RequestExecutor(
             $this->http,
             config('postman-clone.execution'),
@@ -74,6 +78,25 @@ class CollectionRunner
         $anyFailed = false;
 
         for ($iter = 0; $iter < $iterations; $iter++) {
+            // Build the per-iteration variable map: base env vars plus any
+            // data-row values overlaid as transient overrides. Data-row
+            // values win over env vars by design — that's the whole point
+            // of "run this request 20 times with these 20 logins". Cleared
+            // implicitly by the outer loop reusing $baseVars next pass.
+            $vars = $baseVars;
+            if (isset($dataRows[$iter])) {
+                foreach ($dataRows[$iter] as $key => $value) {
+                    if (! is_string($key)) {
+                        continue;
+                    }
+                    $vars[$key] = [
+                        'value' => is_scalar($value) ? (string) $value : json_encode($value),
+                        'is_secret' => false,
+                        'source' => 'iteration',
+                    ];
+                }
+            }
+
             foreach ($requests as $index => $request) {
                 // DB-backed abort check — `DELETE /api/run-sessions/{id}`
                 // flips status to `aborted`; we poll between requests so
