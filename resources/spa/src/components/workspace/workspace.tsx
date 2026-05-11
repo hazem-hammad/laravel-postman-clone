@@ -11,6 +11,7 @@ import { MethodUrlBar } from '../request-editor/method-url-bar';
 import { RequestEditor } from '../request-editor/request-editor';
 import { ResponseViewer } from '../response-viewer/response-viewer';
 import { RunReport } from '../runner/run-report';
+import { LintBanner } from '../collections/lint-banner';
 
 export function Workspace() {
   const tabs = useTabsStore((s) => s.tabs);
@@ -19,6 +20,7 @@ export function Workspace() {
   const setSending = useTabsStore((s) => s.setSending);
   const setResult = useTabsStore((s) => s.setResult);
   const layout = useUiStore((s) => s.workspaceLayout);
+  const activeEnvId = useEnvironmentsStore((s) => s.activeId);
   const tab = tabs.find((t) => t.id === activeId) ?? null;
 
   // Recover from inconsistent state — if activeId points to a tab that no
@@ -107,6 +109,12 @@ export function Workspace() {
         <RunReport sessionId={tab.runSessionId} />
       ) : (
         <>
+          {/* v0.7.9 — Advisory lint banner. Renders only when the active
+              tab is bound to a collection AND the linter found any
+              warnings the user hasn't dismissed for that collection. */}
+          {tab.collectionId !== null && (
+            <LintBanner collectionId={tab.collectionId} environmentId={activeEnvId} />
+          )}
           {/* URL bar — always full workspace width, regardless of layout */}
           <MethodUrlBar tabId={tab.id} onSend={send} />
           <div

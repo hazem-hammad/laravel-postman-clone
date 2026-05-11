@@ -99,6 +99,20 @@ export type CollectionDetail = {
   items: TreeNode[];
 };
 
+/**
+ * v0.7.9 — A single advisory warning returned by
+ * `GET /api/collections/{id}/lint`. Surfaced in the SPA as a
+ * dismissable banner above the request editor. `rule` is stable enough
+ * to key dismissal state by; `context` carries rule-specific payload
+ * for future drill-down UIs.
+ */
+export type CollectionLintWarning = {
+  rule: 'flat_structure' | 'duplicate_request_name' | 'unused_environment_variable';
+  severity: 'warn' | 'info';
+  message: string;
+  context?: Record<string, unknown>;
+};
+
 export type EnvironmentVariable = {
   name: string;
   value: string;

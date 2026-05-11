@@ -58,6 +58,10 @@ Route::group([
         Route::get('/me', [MeController::class, 'show'])->middleware('postman-clone.gh-auth');
 
         Route::get('/collections', [CollectionsController::class, 'index']);
+        // v0.7.9 — Lint endpoint must come BEFORE the `/{id}` show route:
+        // `show` uses `.*` so it would swallow a path like `cfg:xxx/lint`
+        // and feed `cfg:xxx/lint` to the registry as a single id.
+        Route::get('/collections/{id}/lint', [CollectionsController::class, 'lint'])->where('id', '.*');
         Route::get('/collections/{id}', [CollectionsController::class, 'show'])->where('id', '.*');
 
         // v0.7.7 — editable design tokens (per-developer overrides).

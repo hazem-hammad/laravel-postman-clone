@@ -35,6 +35,17 @@ type State = {
    * on every subsequent copy in the same session.
    */
   curlIncludeSecrets: boolean;
+  /**
+   * v0.7.9 — Dismissed lint warnings keyed by collection id. The value
+   * is the list of warning indices (position within the
+   * `GET /collections/{id}/lint` response) the user has dismissed for
+   * that collection. Persisted so dismissals survive reload — a user
+   * who's already triaged a warning shouldn't see it again on every
+   * Cmd-R. Resets implicitly if the rule order changes; that's
+   * acceptable because the only way the order shifts is the linter
+   * itself adding/removing rules.
+   */
+  dismissedLintBanners: Record<string, number[]>;
 
   toggleSidebar: () => void;
   setRequestSubTab: (t: RequestSubTab) => void;
@@ -49,6 +60,8 @@ type State = {
   setWorkspaceLayout: (l: WorkspaceLayout) => void;
   setEditorSortKeys: (v: boolean) => void;
   setCurlIncludeSecrets: (v: boolean) => void;
+  dismissLintWarning: (collectionId: string, index: number) => void;
+  isLintWarningDismissed: (collectionId: string, index: number) => boolean;
 };
 
 export const useUiStore = create<State>()(
@@ -65,6 +78,7 @@ export const useUiStore = create<State>()(
       workspaceLayout: 'vertical',
       editorSortKeys: false,
       curlIncludeSecrets: false,
+      dismissedLintBanners: {},
 
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       setRequestSubTab: (t) => set({ requestSubTab: t }),
@@ -78,6 +92,20 @@ export const useUiStore = create<State>()(
       setWorkspaceLayout: (l) => set({ workspaceLayout: l }),
       setEditorSortKeys: (v) => set({ editorSortKeys: v }),
       setCurlIncludeSecrets: (v) => set({ curlIncludeSecrets: v }),
+
+      dismissLintWarning: (collectionId, index) =>
+        set((s) => {
+          const current = s.dismissedLintBanners[collectionId] ?? [];
+          if (current.includes(index)) return {};
+          return {
+            dismissedLintBanners: {
+              ...s.dismissedLintBanners,
+              [collectionId]: [...current, index],
+            },
+          };
+        }),
+      isLintWarningDismissed: (collectionId, index) =>
+        (get().dismissedLintBanners[collectionId] ?? []).includes(index),
 
       isExpanded: (id) => get().expandedTreeNodes.includes(id),
       setExpanded: (id, expanded) =>
