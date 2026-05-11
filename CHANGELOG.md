@@ -5,6 +5,97 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-05-11
+
+Assertions & Schema milestone — QC declares contracts (status, headers, JSONPath,
+JSON Schema) and gets pass/fail without writing JavaScript. Assertions evaluate
+server-side so the same evaluator runs from the UI, future CI runner (v0.4), and
+future chain steps (v0.6).
+
+### Added
+
+- **v0.3.1 — Per-request Tests tab + executor pipeline.** New `AssertionDefinition`,
+  `AssertionOutcome`, `EvaluationResult` DTOs. `AssertionEvaluator` invoked by
+  `RequestExecutor` after the response lands; evaluation flows through
+  `ResultDto::withEvaluation` into the run payload and onto `Run.assertions_json`.
+  Database migration adds `assertions_json` + `extracted_json` columns. SPA gains
+  a Tests sub-tab in the request editor with a minimal matcher editor.
+  (`aaa4ece`)
+- **v0.3.3 — Matcher library + JSONPath subset.** `MatcherLibrary` ships ten
+  operators (`equals`, `not_equals`, `contains`, `not_contains`, `matches`,
+  `exists`, `not_exists`, `is_type`, `in_range`, `length`). `JsonPathEvaluator`
+  supports `$`, dotted paths, `[idx]`, and `[*]` wildcard projection. The
+  evaluator covers `status`, `header`, `body.json`, `body.text`, and
+  `response_time_ms` matchers. (`fea20c9`, `d9a7eca`)
+- **v0.3.4 — Pass/fail UI on response viewer.** Green/red strip on
+  `ResponseStatusBar`. New Tests tab on the response viewer renders an
+  `AssertionsPanel` with per-row pass/fail, matcher, operator, expected, actual
+  or failure reason. `(passing/total)` badge on the tab. (`0cf038d`)
+- **v0.3.2 — JSON Schema body matcher.** `JsonSchemaEvaluator` wraps
+  `opis/json-schema` ^2.4 (Draft 7+) with path-tagged single-line failure
+  messages. Inline-schema variant ships now; schema-from-file and
+  schema-from-URL deferred. (`51499fd`)
+- **v0.3.7 — Expected-status pill on URL bar.** Bidirectional sync — typing in
+  the pill creates a `status==N` assertion; editing the row in the Tests tab
+  updates the pill; clearing either removes the assertion.
+  (`c644eea`)
+- **v0.3.6 — Variable extraction matcher.** `extract` matcher pulls a JSONPath
+  value out of the response and writes it into a session-local
+  `transientOverrides` slice. Substitution layer merges transients on top of
+  overrides on top of config. Extracted values are masked through
+  `SecretMasker` before persistence so token-shaped fields don't leak into
+  history. Env drawer surfaces transient rows with a Clear affordance.
+  (`d8b6dda`, `11fe062`)
+- **v0.3.5 — Save current response as expected sample.** Dialog generates a
+  JSON Schema and default matchers from the captured response. Strictness:
+  Strict / Loose / Required-only. Confirm appends the schema + default
+  matchers and calls a new `POST /api/assertions/evaluate` dry-run endpoint
+  to re-evaluate the captured response, turning the pass/fail strip green
+  immediately. (`4491da1`, `999b644`, `4bd4ac9`)
+- **v0.3.8 — Postman v2.1-compatible storage of assertions.**
+  `PostmanV21Parser` reads from `postman_clone.assertions` (native) or falls
+  back to a v2.1 `event.script.exec` shim — a JSON payload embedded in
+  comment lines — for round-tripping through Postman.app. Native wins on
+  load. (`295e2be`)
+
+### Changed
+
+- `RequestExecutor` accepts an optional `assertions` payload and invokes
+  `AssertionEvaluator` after building the result.
+- `ResultDto` carries an `evaluation: EvaluationResult|null` field.
+- `HistoryRecorder` persists `assertions_json` and `extracted_json` (the
+  latter masked).
+- `Tab.assertions: Assertion[]` field added; tabs-store persist version bumped
+  v2 → v3 with default-empty migration.
+- Env store gains `transientOverrides` slice + `setExtracted` /
+  `clearTransientOverride` setters. Plain `create()`, no `persist` middleware
+  — transients are always session-local.
+- `PostmanV21Parser` extracts assertions per request via a new
+  `parseAssertions()` helper before constructing the `Request` DTO.
+
+### Deferred follow-ups
+
+- **v0.3.f1 — Schema source variants** for `body.schema` (file path relative to
+  collection root, HTTPS URL).
+- **v0.3.f2 — Strict equals operator** (Type-sensitive companion to the
+  intentional loose-`==` `equals` used to bridge HTML input strings and ints).
+- **v0.3.f3 — JSONPath null disambiguation** (currently "missed path" and
+  "literal null" both return `null`).
+- **v0.3.f4 — Real Postman.app dogfood fixture** for the assertion parser
+  (currently inline fixtures).
+- **v0.3.f5 — `<th scope="col">` a11y** on `AssertionsPanel`.
+
+### Tests
+
+- PHP: 217 passing (was 159 in v0.2; +58 new across evaluator, matcher
+  library, JSONPath, schema validator, extract matcher, expected-sample
+  builder, controller, evaluate endpoint, parser shim).
+- SPA: 142 passing (was 121 in v0.2; +21 new across Tests editor, assertions
+  panel, pass-fail strip, expected-status pill, transient overrides,
+  extracted-rows env panel, save-as-expected dialog).
+- 2 baseline `DogfoodTicketScapeCollectionTest` failures unchanged.
+- PHPStan level 5: 0 errors.
+
 ## [0.2.0] — 2026-05-10
 
 Editor & Variables milestone — the developer-facing editing surface goes from
@@ -134,6 +225,7 @@ it leaves your machine."
   KeyValueTable component.
 - PHPStan level 5 with Larastan — 0 errors.
 
+[0.3.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.3.0
 [0.2.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.2.0
 [0.1.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.1.0
-[Unreleased]: https://github.com/hazem-hammad/postman-clone/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/hazem-hammad/postman-clone/compare/v0.3.0...HEAD
