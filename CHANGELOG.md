@@ -5,6 +5,77 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-05-11
+
+Workflows & Chaining milestone — QC chains requests with a typed declarative DSL
+(login → list → details → logout) without writing JavaScript. Reuses v0.3
+assertions and v0.4 runner so chains evaluate through the same pipeline.
+
+### Added
+
+- **v0.6.1 — Chain DSL spec + JSON-Schema validator + YAML/JSON loader.**
+  Step types: `request`, `extract`, `set`, `assert`, `delay`. Spec at
+  `docs/specs/2026-05-11-chain-dsl.md`. Schema at `resources/chain-schema.json`
+  (Draft 7, strict). `ChainLoader` round-trips YAML ↔ JSON. (`05d6800`)
+- **v0.6.3 — `ChainVariableScope`.** Layered map: env config → env overrides
+  → chain-local overlay. `set(name, value)` writes only to overlay; no
+  leakage between chains. Coerces values to strings on write. (`fe68531`)
+- **v0.6.4 — `extract` and `set` step runners.** Extract uses v0.3
+  `JsonPathEvaluator` and writes to scope. Set supports literal values or
+  `$ref` to prior step output paths (`$.steps.N.output.foo`). (`e1ab198`)
+- **v0.6.5 — `assert` step runner.** Bridges DSL `{kind, operator, expected}`
+  shape to v0.3 `AssertionDefinition::fromArray` and delegates to the
+  existing evaluator. Mixed status/header/body.json/timing matchers
+  supported. (`4cd5e2c`)
+- **v0.6.7 — `delay` step runner.** 1ms–60000ms bounds-checked
+  `usleep`. `good-first-issue`-friendly. (`47b8e03`)
+- **v0.6.8 — `FailurePolicy`.** `stop` (default) / `continue` /
+  `retry: {max, backoff_ms}` with exponential backoff. Bounds clamped
+  to safe defaults. (`bf44cb7`)
+- **v0.6.6 — `ChainRunner` orchestrator + artisan + endpoint.**
+  Creates `RunSession` (with `summary_json.chain_id`), dispatches each
+  step to its runner, applies `FailurePolicy`, emits the same
+  `session.*`/`step.*`/`request.*` events that JUnit/JSON reporters
+  consume. New `php artisan postman-clone:run-chain <path>` with the same
+  flags as `postman-clone:run`. Sync endpoint at
+  `POST /api/chains/{id}/run` returns the completed session. (`69ceefb`)
+- **v0.6.2 — Chain editor UI.** Sidebar "Chains" section + drag-and-drop
+  step ordering + per-step inline editors (request / extract / set /
+  assert (raw JSON) / delay). `PUT /api/chains/{id}` schema-validates
+  server-side; writes back as JSON (YAML source files get a sibling .json
+  with a migration warning). (`0aa30f7`)
+- **v0.6.9 — Chain recipes.** Three working recipes shipped under
+  `docs/recipes/chains/` with one-page READMEs + runnable .chain.yml +
+  Pest tests against a Guzzle MockHandler: login flow, paginated walk,
+  soft-delete cleanup. README links to all three. Loop-step gaps for
+  paginated/cleanup documented as v0.7 follow-ups. (`af113c6`)
+
+### Changed
+
+- New chain step runners under `src/Services/Chains/StepRunners/`.
+- `RunSession.summary_json` carries `chain_id` when populated by a chain.
+- `CollectionEntry` now distinguishes between request-collections and
+  chain-collections only at the registry level — no model changes.
+
+### Deferred follow-ups
+
+- Conditional `branch` step (parking lot).
+- `loop` step for paginated walks + bulk delete (filed in v0.7 follow-ups).
+- TestsEditor UI reuse in chain `assert` step editor (currently raw JSON).
+- SSE for `POST /api/chains/{id}/run` (currently sync; SSE pattern from
+  v0.4 RunSessionController applies).
+- File-lock on chain `PUT` write (single-user dev tool today; multi-user
+  would need it).
+
+### Tests
+
+- PHP: 429 passing (was 362 in v0.5; +67 new across chain DTOs, schema
+  validator, loader, scope, all five step runners, failure policy,
+  ChainRunner, RunChainCommand, endpoints, recipes).
+- SPA: 182 passing (was 177 in v0.5; +5 new in chain editor).
+- 2 baseline `DogfoodTicketScapeCollectionTest` failures unchanged.
+- PHPStan level 5: 0 errors.
+
 ## [0.5.0] — 2026-05-11
 
 Sharing & Reproducibility milestone — any failure becomes a teammate's exact
@@ -380,9 +451,10 @@ it leaves your machine."
   KeyValueTable component.
 - PHPStan level 5 with Larastan — 0 errors.
 
+[0.6.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.6.0
 [0.5.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.5.0
 [0.4.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.4.0
 [0.3.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.3.0
 [0.2.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.2.0
 [0.1.0]: https://github.com/hazem-hammad/postman-clone/releases/tag/v0.1.0
-[Unreleased]: https://github.com/hazem-hammad/postman-clone/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/hazem-hammad/postman-clone/compare/v0.6.0...HEAD
