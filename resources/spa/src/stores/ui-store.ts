@@ -12,6 +12,8 @@ type State = {
   responseSubTab: ResponseSubTab;
   responseBodyFormat: ResponseBodyFormat;
   envPanelOpen: boolean;
+  /** v0.7.7 — settings drawer (currently scoped to the Theme editor). */
+  settingsPanelOpen: boolean;
   /**
    * One-shot signal — set to a variable name when the user clicks a
    * `{{token}}` chip; the env panel reads it to focus the matching row's
@@ -39,6 +41,7 @@ type State = {
   setResponseSubTab: (t: ResponseSubTab) => void;
   setResponseBodyFormat: (f: ResponseBodyFormat) => void;
   toggleEnvPanel: () => void;
+  toggleSettingsPanel: () => void;
   /** Open the env drawer and signal it to focus the named variable's input. */
   openEnvPanelForVariable: (name: string) => void;
   isExpanded: (id: string) => boolean;
@@ -57,6 +60,7 @@ export const useUiStore = create<State>()(
       responseBodyFormat: 'pretty',
       envPanelOpen: false,
       envPanelFocusVariable: null,
+      settingsPanelOpen: false,
       expandedTreeNodes: [],
       workspaceLayout: 'vertical',
       editorSortKeys: false,
@@ -67,6 +71,8 @@ export const useUiStore = create<State>()(
       setResponseSubTab: (t) => set({ responseSubTab: t }),
       setResponseBodyFormat: (f) => set({ responseBodyFormat: f }),
       toggleEnvPanel: () => set((s) => ({ envPanelOpen: !s.envPanelOpen })),
+      toggleSettingsPanel: () =>
+        set((s) => ({ settingsPanelOpen: !s.settingsPanelOpen })),
       openEnvPanelForVariable: (name) =>
         set({ envPanelOpen: true, envPanelFocusVariable: name }),
       setWorkspaceLayout: (l) => set({ workspaceLayout: l }),

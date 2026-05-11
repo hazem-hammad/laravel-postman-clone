@@ -18,6 +18,7 @@ use HazemHammad\PostmanClone\Http\Controllers\RunDiffController;
 use HazemHammad\PostmanClone\Http\Controllers\RunPermalinkController;
 use HazemHammad\PostmanClone\Http\Controllers\RunSessionController;
 use HazemHammad\PostmanClone\Http\Controllers\SnippetController;
+use HazemHammad\PostmanClone\Http\Controllers\ThemeController;
 use Illuminate\Support\Facades\Route;
 
 $prefix = config('postman-clone.route.prefix', 'postman');
@@ -58,6 +59,11 @@ Route::group([
 
         Route::get('/collections', [CollectionsController::class, 'index']);
         Route::get('/collections/{id}', [CollectionsController::class, 'show'])->where('id', '.*');
+
+        // v0.7.7 — editable design tokens (per-developer overrides).
+        Route::get('/theme', [ThemeController::class, 'show']);
+        Route::put('/theme', [ThemeController::class, 'update']);
+        Route::delete('/theme', [ThemeController::class, 'destroy']);
 
         Route::get('/environments', [EnvironmentsController::class, 'index']);
         Route::put('/environments/{env}/variables/{name}', [EnvironmentsController::class, 'updateVariable']);

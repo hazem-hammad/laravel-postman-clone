@@ -5,6 +5,10 @@ export type Theme = {
   logo_url?: string | null;
   favicon_url?: string | null;
   default_mode?: 'light' | 'dark' | 'system';
+  // v0.7.7 — merged --pc-* design tokens. Present whenever the Blade
+  // shell hydrates the SPA. Tests fall back to {} when this field is
+  // missing on the test-setup stub.
+  tokens?: Record<string, string>;
 };
 
 export type Runtime = {

@@ -12,6 +12,7 @@ export function TopBar() {
   const setActive = useEnvironmentsStore((s) => s.setActive);
   const historyCount = useHistoryStore((s) => s.total);
   const toggleEnv = useUiStore((s) => s.toggleEnvPanel);
+  const toggleSettings = useUiStore((s) => s.toggleSettingsPanel);
   const gitBranch = useMetaStore((s) => s.gitBranch);
 
   return (
@@ -69,6 +70,14 @@ export function TopBar() {
         >
           Manage env
         </button>
+        <button
+          onClick={toggleSettings}
+          title="Settings"
+          aria-label="Open settings"
+          className="w-7 h-7 flex items-center justify-center rounded-md border border-line-subtle bg-surface-2 hover:bg-surface-hover text-fg"
+        >
+          <GearIcon />
+        </button>
         <UserMenu />
         <span
           title={`${historyCount} runs in history`}
@@ -87,6 +96,23 @@ function BranchIcon() {
       <path
         fill="currentColor"
         d="M11.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zm-2.25.75a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.492 2.492 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25zM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5zM3.5 3.25a.75.75 0 1 1 1.5 0 .75.75 0 0 1-1.5 0z"
+      />
+    </svg>
+  );
+}
+
+function GearIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="13"
+      height="13"
+      aria-hidden
+      className="text-fg-muted"
+    >
+      <path
+        fill="currentColor"
+        d="M9.405 1.05a1.5 1.5 0 0 0-2.81 0l-.181.452a1.5 1.5 0 0 1-1.78.91l-.466-.117a1.5 1.5 0 0 0-1.748 2.115l.225.42a1.5 1.5 0 0 1-.323 1.92l-.362.302a1.5 1.5 0 0 0 .468 2.572l.452.181a1.5 1.5 0 0 1 .91 1.78l-.117.466a1.5 1.5 0 0 0 2.115 1.748l.42-.225a1.5 1.5 0 0 1 1.92.323l.302.362a1.5 1.5 0 0 0 2.572-.468l.181-.452a1.5 1.5 0 0 1 1.78-.91l.466.117a1.5 1.5 0 0 0 1.748-2.115l-.225-.42a1.5 1.5 0 0 1 .323-1.92l.362-.302a1.5 1.5 0 0 0-.468-2.572l-.452-.181a1.5 1.5 0 0 1-.91-1.78l.117-.466a1.5 1.5 0 0 0-2.115-1.748l-.42.225a1.5 1.5 0 0 1-1.92-.323l-.302-.362zM8 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"
       />
     </svg>
   );

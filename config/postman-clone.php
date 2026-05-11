@@ -18,6 +18,24 @@ return [
         'logo_url' => null,
         'favicon_url' => null,
         'default_mode' => 'system',
+
+        // v0.7.7 — editable design tokens. The keys here mirror the
+        // `--pc-*` CSS custom properties defined in
+        // `resources/spa/src/styles/index.css`. Per-developer overrides
+        // live in `storage/postman-clone/theme.local.json` (gitignored)
+        // and are merged on top of these defaults at boot — see
+        // ThemeOverrideReader.
+        'tokens' => [
+            '--pc-primary'        => '#FF6B35',
+            '--pc-primary-text'   => '#FFFFFF',
+            '--pc-status-success' => '#16a34a',
+            '--pc-status-error'   => '#dc2626',
+            '--pc-status-warn'    => '#d97706',
+            '--pc-status-info'    => '#2563eb',
+            '--pc-fg'             => '#e4e4e7',
+            '--pc-bg'             => '#1c1c1e',
+            '--pc-surface'        => '#232325',
+        ],
     ],
 
     // Front-end runtime feature flags — exposed to the SPA via the

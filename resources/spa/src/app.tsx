@@ -3,6 +3,7 @@ import { TopBar } from '@/components/top-bar';
 import { Sidebar } from '@/components/sidebar/sidebar';
 import { Workspace } from '@/components/workspace/workspace';
 import { EnvPanel } from '@/components/env-panel/env-panel';
+import { ThemeEditor } from '@/components/settings/theme-editor';
 import { StatusFooter } from '@/components/status-footer';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLinkedIssuesStore } from '@/stores/linked-issues-store';
@@ -71,6 +72,7 @@ export function App() {
       </div>
       <StatusFooter />
       <EnvPanel />
+      <ThemeEditor />
     </div>
   );
 }

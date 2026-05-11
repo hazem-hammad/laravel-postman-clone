@@ -42,4 +42,14 @@ class Storage
     {
         return self::path('environments.local.json');
     }
+
+    /**
+     * v0.7.7 — per-developer overrides for `--pc-*` design tokens edited
+     * from the settings drawer. Gitignored, same shape as the env
+     * overrides file: a flat `{ "<token>": "<value>" }` map.
+     */
+    public static function themeOverridePath(): string
+    {
+        return self::path('theme.local.json');
+    }
 }
