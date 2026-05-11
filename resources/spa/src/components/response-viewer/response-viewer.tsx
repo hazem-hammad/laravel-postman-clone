@@ -7,6 +7,7 @@ import { AssertionsPanel } from './assertions-panel';
 import { SaveAsExpectedDialog } from './save-as-expected-dialog';
 import { LayoutToggle } from '../workspace/layout-toggle';
 import { buildCurl, buildCurlFromServer } from '@/lib/build-curl';
+import { buildPostmanFragmentFromServer } from '@/lib/build-postman-fragment';
 import type { RunResult } from '@/api/types';
 
 const TABS: { id: ResponseSubTab; label: string }[] = [
@@ -208,6 +209,30 @@ function CopyMenu({ tabId }: { tabId: string }) {
             </span>
             <span className="text-[10px] text-fg-subtle">
               Pastes real tokens. Use only when sharing with trusted teammates.
+            </span>
+          </button>
+          <button
+            onClick={async () => {
+              try {
+                const fragment = await buildPostmanFragmentFromServer(tab);
+                await copy(fragment, 'Postman fragment copied');
+              } catch {
+                // Server unreachable — there's no offline fallback for
+                // the v2.1 export (it needs the same DTO normalisation the
+                // server does). Surface a one-shot copy failure so the
+                // user knows to retry rather than silently leaving the
+                // clipboard untouched.
+                setCopiedLabel('Fragment export failed');
+                setTimeout(() => setCopiedLabel(null), 1500);
+                setOpen(false);
+              }
+            }}
+            data-testid="copy-postman-fragment"
+            className="w-full text-left px-3 py-2 text-xs hover:bg-surface-hover text-fg border-t border-line-subtle flex flex-col gap-0.5"
+          >
+            <span className="font-medium">Copy as Postman fragment</span>
+            <span className="text-[10px] text-fg-subtle">
+              Single-request Postman v2.1 JSON — paste into a Postman folder or a bug report.
             </span>
           </button>
         </div>
