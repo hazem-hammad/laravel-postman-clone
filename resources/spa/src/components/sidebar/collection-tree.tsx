@@ -6,8 +6,10 @@ import { useTabsStore } from '@/stores/tabs-store';
 import { useUiStore } from '@/stores/ui-store';
 import { applyOverride } from '@/stores/overrides-store';
 import { methodTextClass } from '@/lib/method-style';
+import { searchCollection } from '@/lib/collection-search';
 import type { CollectionEntry, FolderNode, RequestNode, TreeNode } from '@/api/types';
 import { RunModal, type RunModalTarget } from '@/components/runner/run-modal';
+import { CollectionSearch, HighlightMatch } from './collection-search';
 
 export function CollectionTree({
   onShowIssues,
@@ -15,12 +17,31 @@ export function CollectionTree({
   onShowIssues?: (collectionId: string) => void;
 }) {
   const entries = useCollectionsStore((s) => s.entries);
+  const loaded = useCollectionsStore((s) => s.loaded);
   const [filter, setFilter] = useState('');
   // v0.4.1 — `runTarget` non-null mounts the RunModal at the tree level
   // (rather than per-node) so the modal isn't unmounted when the user
   // collapses the originating tree branch mid-run.
   const [runTarget, setRunTarget] = useState<RunModalTarget | null>(null);
-  const q = filter.trim().toLowerCase();
+  const q = filter.trim();
+
+  // v0.7.2 — When the user has typed a query, switch from the recursive
+  // tree to a flat fuzzy-matched list across all loaded collections.
+  // Collections that haven't been expanded yet (and therefore aren't in
+  // `loaded`) get skipped — the tree-mode caret still triggers
+  // `ensureLoaded`, so the user can populate them and re-search.
+  const flatResults = useMemo(() => {
+    if (q === '') return null;
+    const out: Array<{ collectionId: string; collectionName: string; node: RequestNode }> = [];
+    for (const entry of entries) {
+      const detail = loaded[entry.id];
+      if (!detail) continue;
+      for (const node of searchCollection(detail.items, q)) {
+        out.push({ collectionId: entry.id, collectionName: entry.name, node });
+      }
+    }
+    return out;
+  }, [entries, loaded, q]);
 
   if (entries.length === 0) {
     return <div className="text-xs text-fg-subtle px-3 py-1">No collections configured.</div>;
@@ -28,42 +49,99 @@ export function CollectionTree({
 
   return (
     <div>
-      <div className="px-3 pb-2">
-        <div className="relative">
-          <svg
-            viewBox="0 0 16 16"
-            width="11"
-            height="11"
-            aria-hidden
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-subtle pointer-events-none"
-          >
-            <path
-              fill="currentColor"
-              d="M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0zm-.82 4.74a6 6 0 1 1 1.06-1.06l3.04 3.03a.75.75 0 1 1-1.06 1.06l-3.04-3.03z"
+      <CollectionSearch value={filter} onChange={setFilter} />
+      {flatResults ? (
+        <FlatResults results={flatResults} query={q} />
+      ) : (
+        <ul>
+          {entries.map((e) => (
+            <CollectionNode
+              key={e.id}
+              entry={e}
+              filter=""
+              onShowIssues={onShowIssues}
+              onRun={setRunTarget}
             />
-          </svg>
-          <input
-            type="text"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-            placeholder="Filter requests…"
-            className="w-full bg-surface-2 border border-line-subtle rounded-md pl-7 pr-2 py-1 text-xs text-fg placeholder:text-fg-subtle outline-none focus:border-line"
-          />
-        </div>
-      </div>
-      <ul>
-        {entries.map((e) => (
-          <CollectionNode
-            key={e.id}
-            entry={e}
-            filter={q}
-            onShowIssues={onShowIssues}
-            onRun={setRunTarget}
-          />
-        ))}
-      </ul>
+          ))}
+        </ul>
+      )}
       {runTarget ? <RunModal target={runTarget} onClose={() => setRunTarget(null)} /> : null}
     </div>
+  );
+}
+
+function FlatResults({
+  results,
+  query,
+}: {
+  results: Array<{ collectionId: string; collectionName: string; node: RequestNode }>;
+  query: string;
+}) {
+  if (results.length === 0) {
+    return (
+      <div className="text-xs text-fg-subtle px-3 py-2" role="status">
+        No matching requests.
+      </div>
+    );
+  }
+  return (
+    <ul role="listbox" aria-label="Search results">
+      {results.map((r) => (
+        <FlatResultItem
+          key={`${r.collectionId}::${r.node.id}`}
+          collectionId={r.collectionId}
+          collectionName={r.collectionName}
+          node={r.node}
+          query={query}
+        />
+      ))}
+    </ul>
+  );
+}
+
+function FlatResultItem({
+  collectionId,
+  collectionName,
+  node,
+  query,
+}: {
+  collectionId: string;
+  collectionName: string;
+  node: RequestNode;
+  query: string;
+}) {
+  const open = useTabsStore((s) => s.openRequestTab);
+  const navigate = useNavigate();
+  return (
+    <li>
+      <button
+        onClick={() => {
+          open(
+            applyOverride({
+              collectionId,
+              requestId: node.id,
+              name: node.name,
+              method: node.method,
+              url: node.url,
+              headers: node.headers,
+              params: node.params,
+              bodyMode: node.body_mode,
+              body: node.body,
+            }),
+          );
+          navigate(
+            `/collections/${encodeURIComponent(collectionId)}/requests/${encodeURIComponent(node.id)}`,
+          );
+        }}
+        className="w-full text-left px-3 py-1.5 text-[13px] flex items-center gap-2 hover:bg-surface-hover"
+      >
+        <MethodPill method={node.method} />
+        <span className="truncate flex-1 min-w-0">
+          <HighlightMatch text={node.name} query={query} />
+          <span className="text-fg-subtle text-[11px] ml-1.5">· {collectionName}</span>
+        </span>
+      </button>
+    </li>
   );
 }
 
