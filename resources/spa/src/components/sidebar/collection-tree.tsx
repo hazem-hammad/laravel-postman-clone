@@ -232,7 +232,7 @@ function Row({
       ) : row.kind === 'folder' ? (
         <FolderRowView row={row} onRun={onRun} />
       ) : (
-        <RequestRowView row={row} />
+        <RequestRowView row={row} onRun={onRun} />
       )}
     </div>
   );
@@ -361,19 +361,25 @@ function FolderRowView({ row, onRun }: { row: FolderRow; onRun: RunHandler }) {
   );
 }
 
-function RequestRowView({ row }: { row: RequestRow }) {
+function RequestRowView({ row, onRun }: { row: RequestRow; onRun: RunHandler }) {
   const { request, collectionId, depth } = row;
   const open = useTabsStore((s) => s.openRequestTab);
   const navigate = useNavigate();
   const params = useParams();
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const isActive =
     params.collectionId &&
     params.requestId &&
     decodeURIComponent(params.collectionId) === collectionId &&
     decodeURIComponent(params.requestId) === request.id;
 
+  const onContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setMenu({ x: e.clientX, y: e.clientY });
+  };
+
   return (
-    <div className="flex items-center" style={{ paddingLeft: depth * 12 }}>
+    <div className="flex items-center" style={{ paddingLeft: depth * 12 }} onContextMenu={onContextMenu}>
       <button
         onClick={() => {
           open(
@@ -402,6 +408,24 @@ function RequestRowView({ row }: { row: RequestRow }) {
         <MethodPill method={request.method} />
         <span className="truncate">{request.name}</span>
       </button>
+      {menu ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          items={[
+            {
+              label: 'Run request',
+              onSelect: () =>
+                onRun({
+                  collectionId,
+                  requestId: request.id,
+                  label: `Run request: ${request.name}`,
+                }),
+            },
+          ]}
+        />
+      ) : null}
     </div>
   );
 }

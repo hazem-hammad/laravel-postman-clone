@@ -12,6 +12,10 @@ import { useRunSessionsStore } from '@/stores/run-sessions-store';
 export type RunModalTarget = {
   collectionId: string;
   folderId?: string | null;
+  // When set, the modal pre-populates the filter as `id:<requestId>` so a
+  // single request runs without name-collision risk. The user can still
+  // edit / clear the filter to broaden the run.
+  requestId?: string | null;
   // Display-only label — e.g. "Run collection: Auth" or "Run folder: Auth/login"
   label: string;
 };
@@ -22,7 +26,9 @@ export function RunModal({ target, onClose }: { target: RunModalTarget; onClose:
 
   const [envId, setEnvId] = useState<string | null>(activeEnvId ?? null);
   const [iterations, setIterations] = useState<number>(1);
-  const [filter, setFilter] = useState<string>('');
+  const [filter, setFilter] = useState<string>(
+    target.requestId ? `id:${target.requestId}` : '',
+  );
   const [bail, setBail] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
