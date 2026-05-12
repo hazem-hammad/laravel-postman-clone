@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { List, type RowComponentProps } from 'react-window';
 import { useCollectionsStore } from '@/stores/collections-store';
@@ -509,7 +510,10 @@ function ContextMenu({
     };
   }, [onClose]);
 
-  return (
+  // Portal to <body> so position:fixed escapes any transformed ancestor
+  // (react-window virtualization uses transform on each row, which would
+  // otherwise trap this menu inside the row's stacking context).
+  return createPortal(
     <ul
       role="menu"
       style={{ position: 'fixed', top: y, left: x, zIndex: 60 }}
@@ -530,7 +534,8 @@ function ContextMenu({
           </button>
         </li>
       ))}
-    </ul>
+    </ul>,
+    document.body,
   );
 }
 
